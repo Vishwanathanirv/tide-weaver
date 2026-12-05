@@ -329,6 +329,24 @@ export class Score {
     this.thud(0.4);
   }
 
+  /** A boost caught: Gale climbs, Veil falls into a low swell, Echo is a pair of soft pings. */
+  boost(kind: string): void {
+    if (kind === "gale") {
+      this.note(7, 1, 0.8);
+      this.note(9, 1, 0.75, 2);
+      this.note(12, 1, 0.8, 4);
+      this.note(16, 1, 0.7, 6);
+    } else if (kind === "veil") {
+      this.thud(0.6);
+      this.note(2, 3, 0.7);
+      this.note(5, 3, 0.6, 3);
+    } else {
+      this.note(14, 1, 0.6);
+      this.note(14, 1, 0.35, 5);
+      this.note(14, 1, 0.2, 10);
+    }
+  }
+
   /** Lightning inside a thunderhead: a short crackle. */
   zap(): void {
     const ctx = this.ctx;

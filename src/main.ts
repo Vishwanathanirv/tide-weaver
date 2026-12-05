@@ -758,6 +758,7 @@ function boostStep(dt: number): void {
     if (hunter.active) hunter.gap = Math.min(GAP_MAX - 150, hunter.gap + g.gap);
     if (g.echo > 0) echoLeft = g.echo;
     renderer.pulse(o.x, y, 1);
+    score.boost(o.kind);
     whisper(o.kind === "echo" ? "Echo: it follows a sound that is not you." : o.kind === "veil" ? "Veil: it is thrown back." : "Gale: the light rises.", 2600);
     buzz(20);
   }
@@ -846,6 +847,17 @@ if (import.meta.env.DEV) (window as unknown as { __tw: unknown }).__tw = {
     },
     // Plants a bloom behind the spirit, to look at it.
     bloom: (back = 250) => renderer.bloom(spirit.x - back),
+    // Moves the rider to just before the next boost orb ahead.
+    orb: () => {
+      orbsIn(spirit.x + 300, spirit.x + 40000, orbBuf);
+      const o = orbBuf[0];
+      if (o) {
+        spirit.x = spirit.px = o.x - 120;
+        spirit.y = spirit.py = terrain.height(o.x) + BOOST_LIFT;
+      }
+      return o ? { x: o.x, kind: o.kind } : null;
+    },
+    nights: () => ({ ...save.nights, run: { ...nightRun } }),
     bump: (k: Counter, n = 1) => {
       counters[k] += n;
     },
@@ -1900,8 +1912,17 @@ function goalsDone(): void {
   persist();
 }
 
+/** Tonight's ask, with how far this run has got. */
+function nightHtml(): string {
+  if (mode !== "journey" || quiet() || campaignDone(save.nights)) return "";
+  const n = NIGHTS[save.nights.done];
+  const km = spirit.distance / 10000;
+  const got = n.goal === "km" ? `${Math.min(n.n, km).toFixed(1)}/${n.n} km` : n.goal === "boost" ? `${Math.min(n.n, nightRun.boosts)}/${n.n}` : n.goal === "hide" ? `${Math.min(n.n, nightRun.hid)}/${n.n}` : `${Math.min(n.n, nightRun.hid + nightRun.outran)}/${n.n}`;
+  return `<li><span>☾ Night ${save.nights.done + 1} · ${n.ask}</span><i>${got}</i></li>`;
+}
+
 function goalHtml(): string {
-  return save.quests
+  return nightHtml() + save.quests
     .map((q) => `<li class="${q.done ? "got" : ""}"><span>${q.done ? "✦" : "·"} ${questText(q)}</span><i>${q.done ? "" : Math.min(q.target, counters[q.id]) + "/" + q.target}</i></li>`)
     .join("");
 }
