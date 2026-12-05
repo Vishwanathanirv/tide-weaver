@@ -1,3 +1,4 @@
+import { CANTOS, ROMAN } from "./saga";
 import { GATE_HEIGHT, LEV_EVERY, METEOR_SETTLE, RING_CHUNK, WHIRL_R, gateShut, lagoonAt, railY, spikeUp, BEAT_STEPS, type Rail, type Terrain } from "./terrain";
 
 /** What the world layer needs from the camera. */
@@ -1398,4 +1399,83 @@ export function meteors(v: View, t: Terrain, time: number, frame: number): void 
       ctx.fill();
     }
   });
+}
+
+/** A lantern on a pole of light where each Canto begins, with its numeral, so the Voyage stands in the water. */
+export function cantoGates(v: View, t: Terrain, time: number): void {
+  const { ctx } = v;
+  const s = Math.max(0.6, v.scale);
+  for (let i = 1; i < CANTOS.length; i++) {
+    const x = CANTOS[i].from;
+    const sx = v.sx(x);
+    if (sx < -120 || sx > v.w + 120) continue;
+    const base = v.sy(t.height(x));
+    const top = base - 380 * s;
+    const hue = 24 + i * 29;
+    const flick = 0.85 + 0.15 * Math.sin(time * 3.1 + i * 1.7);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const pole = ctx.createLinearGradient(0, base, 0, top - 120 * s);
+    pole.addColorStop(0, `hsla(${hue},80%,70%,0.0)`);
+    pole.addColorStop(0.35, `hsla(${hue},80%,72%,${0.26 * flick})`);
+    pole.addColorStop(1, `hsla(${hue},80%,72%,0)`);
+    ctx.fillStyle = pole;
+    ctx.fillRect(sx - 3 * s, top - 120 * s, 6 * s, base - top + 120 * s);
+    const halo = ctx.createRadialGradient(sx, top, 0, sx, top, 120 * s);
+    halo.addColorStop(0, `hsla(${hue},90%,78%,${0.5 * flick})`);
+    halo.addColorStop(1, `hsla(${hue},90%,70%,0)`);
+    ctx.fillStyle = halo;
+    ctx.fillRect(sx - 120 * s, top - 120 * s, 240 * s, 240 * s);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = `hsl(${hue},95%,88%)`;
+    ctx.beginPath();
+    ctx.arc(sx, top, 9 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `hsla(${hue},90%,86%,0.8)`;
+    ctx.lineWidth = 2 * s;
+    ctx.beginPath();
+    ctx.arc(sx, top, 16 * s, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = `${Math.round(15 * s)}px Georgia, serif`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = `hsla(${hue},90%,90%,0.92)`;
+    ctx.fillText(ROMAN[i], sx, top + 38 * s);
+    ctx.restore();
+  }
+}
+
+/** The white bird of the Fourth Canto, gliding behind and above the spirit once it has been met. */
+export function albatross(v: View, x: number, y: number, time: number, a: number): void {
+  const { ctx } = v;
+  const s = Math.max(0.7, v.scale);
+  const bx = v.sx(x - 170 + Math.sin(time * 0.6) * 50);
+  const by = v.sy(y + 120 + Math.sin(time * 0.9) * 32);
+  const flap = Math.sin(time * 2.1);
+  const span = 46 * s;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, a) * 0.92;
+  ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createRadialGradient(bx, by, 0, bx, by, span * 1.6);
+  g.addColorStop(0, "rgba(255,250,235,0.22)");
+  g.addColorStop(1, "rgba(255,250,235,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(bx - span * 1.6, by - span * 1.6, span * 3.2, span * 3.2);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.strokeStyle = "rgb(250,246,236)";
+  ctx.fillStyle = "rgb(250,246,236)";
+  ctx.lineCap = "round";
+  ctx.lineWidth = 3.2 * s;
+  ctx.beginPath();
+  ctx.moveTo(bx, by);
+  ctx.quadraticCurveTo(bx - span * 0.5, by - span * (0.35 + 0.35 * flap), bx - span, by + span * (0.05 - 0.3 * flap));
+  ctx.moveTo(bx, by);
+  ctx.quadraticCurveTo(bx + span * 0.5, by - span * (0.35 + 0.35 * flap), bx + span, by + span * (0.05 - 0.3 * flap));
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(bx, by + 2 * s, 7 * s, 3.4 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(bx + 8 * s, by, 2.6 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }

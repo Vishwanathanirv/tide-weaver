@@ -12,7 +12,7 @@ import { TIDE_AT, tideState, tideX } from "./tide";
 import { LoFi } from "./lofi";
 import { Juice } from "./juice";
 import { BOARDS, MAX_LEVEL, SCARVES, SKINS, UPGRADES, boardOf, drainOf, pullOf, scarfOf, startSpeedOf, surgeCoolOf, surgeCostOf } from "./gear";
-import { GEMS_PER_GOAL, GEMS_PER_RANK, allDone, check, deal, emptyCounters, questText, type Counters } from "./quests";
+import { GEMS_PER_GOAL, GEMS_PER_RANK, allDone, check, deal, QUEST_IDS, emptyCounters, questText, type Counter, type Counters } from "./quests";
 import { Rival } from "./rival";
 import { Harmony } from "./harmony";
 import { howToHtml } from "./howto";
@@ -21,6 +21,7 @@ import { setStats, statsConfigured, track } from "./telemetry";
 import { gameplay, rewarded, rewardedAvailable } from "./ads";
 import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
+import { CANTOS, EPILOGUE, HOME_AT, MOON_AT, RELIC_GEMS, VOYAGE_GEMS, ROMAN, WHISPERS, cantoAt, nextRelic, progress, voyageDone, type Canto, type SagaEvent } from "./saga";
 
 const CYCLE = 60;
 const BLEND = 5;
@@ -75,6 +76,7 @@ const ACHIEVEMENTS: { id: string; name: string; need: string; test: (c: Ctx) => 
   { id: "moon", name: "Moon leap", need: "Fly through the eclipse at 8 km", test: (c) => c.s.x >= ECLIPSE_FROM && c.s.x <= ECLIPSE_TO },
   { id: "leviathan", name: "Through the runes", need: "Thread the Leviathan's rune ring", test: () => false },
   { id: "wave", name: "Outran the wave", need: "Escape the tidal wave at 3 km", test: () => false },
+  { id: "voyage", name: "The tide comes home", need: "Earn all eleven relics of the Voyage", test: () => voyageDone(save.saga) },
 ];
 
 /** The observatory shows itself to a spirit flying this high while the ink rain falls. */
@@ -132,6 +134,7 @@ ui.innerHTML = `
     <div class="best" id="best"></div>
     <div class="ghostbar" id="ghostbar" hidden></div>
     <ul class="goalbar" id="goalbar" aria-label="Goals"></ul>
+    <div class="voyage" id="voyage" hidden><span class="vname" id="voyage-name"></span><span class="vgoal" id="voyage-goal"></span></div>
   </header>
   <nav class="controls" aria-label="Game">
     <button id="b-sound" aria-label="Sound" data-tip="Sound · M">${icon(save.muted ? ICON.mute : ICON.sound)}</button>
@@ -141,6 +144,9 @@ ui.innerHTML = `
     <button id="b-pause" aria-label="Pause" data-tip="Pause · P">${icon(ICON.pause)}</button>
   </nav>
   <div class="trip" id="trip" aria-hidden="true"><i id="trip-fill"></i><span style="left:33.3%"></span><span style="left:66.6%"></span><b id="trip-name">Twilight Shallows</b></div>
+  <div class="canto" id="canto" aria-live="polite"><span class="cno" id="canto-no"></span><h2 id="canto-name"></h2><p class="cquote" id="canto-quote"></p><span class="csrc" id="canto-src"></span></div>
+  <p class="whisper" id="whisper" aria-live="polite"></p>
+  <div class="legend" id="legend" hidden></div>
   <p class="hint" id="hint" hidden></p>
   <button class="clipbtn" id="clip" hidden>Save clip <kbd>C</kbd></button>
   <button class="surgebtn" id="surgebtn" aria-label="Surge" hidden>Surge</button>
@@ -151,6 +157,7 @@ ui.innerHTML = `
     <button data-pill="daily">Today's wave</button>
     <button data-pill="zen">Zen</button>
     <button data-pill="goals">Goals</button>
+    <button data-pill="voyage" id="voyagepill" hidden>Voyage</button>
     <button data-pill="workshop">Workshop</button>
     <button data-pill="chest" id="chestpill" hidden>Daily chest</button>
   </nav>
@@ -176,6 +183,10 @@ const goalBar = $("goalbar");
 const ghostBar = $("ghostbar");
 const clipBtn = $("clip");
 const surgeBtn = $("surgebtn");
+const cantoEl = $("canto");
+const whisperEl = $("whisper");
+const voyageEl = $("voyage");
+const legendEl = $("legend");
 const coarse = matchMedia("(pointer: coarse)").matches;
 let surgeShown = false;
 let surgeReadyShown = false;
@@ -358,6 +369,7 @@ function newRun(retry = false): void {
   if (import.meta.env.DEV && params.get("streak")) spirit.combo = Number(params.get("streak"));
   run = makeRun(mode, tip !== -1, drainOf(save.up.vessel));
   counters = emptyCounters();
+  resetSaga();
   rec.reset();
   // A run can only be replayed if its hazards were the same from the first press to the last.
   recValid = tip === -1;
@@ -428,6 +440,189 @@ function persist(): void {
   vault.save(save);
 }
 
+// ---------------------------------------------------------------- the voyage
+
+const WHISPER_KEYS = Object.keys(WHISPERS) as Counter[];
+let cantoNow = -1;
+let cantoBest = 0;
+let cantoDone = false;
+const cantoBase: Counters = emptyCounters();
+const sagaEvents = new Set<SagaEvent>();
+const whispered = new Set<string>();
+const whisperSeen: Partial<Record<Counter, number>> = {};
+let cantoTimer = 0;
+let whisperTimer = 0;
+/** How present the white bird is: it joins in the Fourth Canto and stays for the run. */
+let birdA = 0;
+let runRelics = 0;
+let prevDone = false;
+let epilogueTimer = 0;
+let shownCanto = -1;
+let shownHave = -1;
+let shownDone = false;
+/** The first two runs stay quiet: only the controls, no cards, no asks, no whispers. */
+const quiet = (): boolean => save.stats.runs <= 2;
+const voyageKnown = (): boolean => save.saga.reached >= 1 || save.saga.relics.length > 0;
+
+function resetSaga(): void {
+  cantoNow = -1;
+  cantoBest = 0;
+  cantoDone = false;
+  sagaEvents.clear();
+  whispered.clear();
+  for (const k of WHISPER_KEYS) whisperSeen[k] = 0;
+  window.clearTimeout(cantoTimer);
+  window.clearTimeout(whisperTimer);
+  cantoEl.classList.remove("on");
+  whisperEl.classList.remove("on");
+  voyageEl.hidden = true;
+  shownCanto = -1;
+  birdA = 0;
+  runRelics = 0;
+  prevDone = false;
+  window.clearTimeout(epilogueTimer);
+}
+
+function whisper(text: string, ms = 4200): void {
+  whisperEl.textContent = text;
+  whisperEl.classList.add("on");
+  window.clearTimeout(whisperTimer);
+  whisperTimer = window.setTimeout(() => whisperEl.classList.remove("on"), ms);
+}
+
+function showCanto(c: Canto, i: number): void {
+  $("canto-no").textContent = `Canto ${ROMAN[i]}`;
+  $("canto-name").textContent = c.title;
+  $("canto-quote").textContent = c.epigraph;
+  $("canto-src").textContent = c.source;
+  cantoEl.classList.add("on");
+  window.clearTimeout(cantoTimer);
+  cantoTimer = window.setTimeout(() => cantoEl.classList.remove("on"), 4800);
+}
+
+function enterCanto(i: number): void {
+  cantoNow = i;
+  if (i > cantoBest) cantoBest = i;
+  for (const k of QUEST_IDS) cantoBase[k] = counters[k];
+  cantoDone = false;
+  prevDone = false;
+  shownCanto = -1;
+  if (i > save.saga.reached) {
+    save.saga.reached = i;
+    persist();
+  }
+  showCanto(CANTOS[i], i);
+  score.motif(1, false);
+  buzz(12);
+}
+
+function earnRelic(c: Canto, current: boolean): void {
+  if (current) cantoDone = true;
+  else prevDone = true;
+  runRelics++;
+  const first = !save.saga.relics.includes(c.relic.id);
+  if (first) {
+    save.saga.relics.push(c.relic.id);
+    save.bank += RELIC_GEMS;
+  }
+  renderer.showBanner(first ? `Relic · ${c.relic.name} · +${RELIC_GEMS} gems` : `Relic · ${c.relic.name}`);
+  score.motif(0, true);
+  renderer.kick(0.4);
+  buzz([20, 40, 20]);
+  if (first && voyageDone(save.saga)) {
+    save.bank += VOYAGE_GEMS;
+    window.clearTimeout(epilogueTimer);
+    epilogueTimer = window.setTimeout(() => whisper(EPILOGUE, 7000), 2600);
+  }
+  shownCanto = -1;
+  persist();
+}
+
+/** Called every simulation step: which Canto we are in, whether its goal is met, what the sea says. */
+function sagaStep(): void {
+  if (tip !== -1 || run.ended || over || quiet()) return;
+  const i = cantoAt(spirit.x);
+  if (i !== cantoNow) enterCanto(i);
+  if (spirit.x >= MOON_AT && spirit.x < ECLIPSE_TO) sagaEvents.add("moon");
+  if (spirit.x >= HOME_AT) sagaEvents.add("home");
+  if (spirit.frames % 6 !== 0) return;
+  const c = CANTOS[i];
+  const p = progress(c, counters, cantoBase, sagaEvents);
+  if (mode !== "zen" && !cantoDone && p.done) earnRelic(c, true);
+  // A slow escape from the flood finishes inside the next Canto; the earlier Canto still pays.
+  const pc = i > 0 ? CANTOS[i - 1] : null;
+  if (mode !== "zen" && pc && !prevDone && pc.goal.kind === "event" && sagaEvents.has(pc.goal.event) && !save.saga.relics.includes(pc.relic.id)) earnRelic(pc, false);
+  if (!cantoEl.classList.contains("on")) {
+    for (const k of WHISPER_KEYS) {
+      if (counters[k] > (whisperSeen[k] ?? 0)) {
+        whisperSeen[k] = counters[k];
+        if (!whispered.has(k)) {
+          whispered.add(k);
+          whisper(WHISPERS[k] as string);
+        }
+      }
+    }
+  }
+  if (mode === "zen") {
+    voyageEl.hidden = true;
+    return;
+  }
+  const got = cantoDone || p.done;
+  if (i === shownCanto && p.have === shownHave && got === shownDone) return;
+  shownCanto = i;
+  shownHave = p.have;
+  shownDone = got;
+  $("voyage-name").textContent = `Canto ${ROMAN[i]} · ${c.title}`;
+  $("voyage-goal").textContent = got ? `${c.relic.name} found` : `${c.ask}${p.need > 1 ? ` · ${p.have}/${p.need}` : ""}`;
+  voyageEl.classList.toggle("done", got);
+  voyageEl.hidden = false;
+}
+
+/** Where the run got to in the Voyage, and the next relic to go for. Empty in Zen and in the quiet first runs. */
+function voyageLine(): string {
+  if (mode === "zen" || quiet() || cantoNow < 0) return "";
+  const next = nextRelic(save.saga);
+  const here = `Canto ${ROMAN[cantoBest]} · ${CANTOS[cantoBest].title} · ${save.saga.relics.length} of ${CANTOS.length} relics`;
+  const ask = next ? `<br>Next relic: Canto ${ROMAN[next.index]} · ${next.canto.ask} · ${(next.canto.from / 10000).toFixed(1)} km out` : `<br>${EPILOGUE}`;
+  return `<p class="small voyage-line">${here}${ask}</p>`;
+}
+
+function openVoyage(): void {
+  const have = save.saga.relics.length;
+  let locked = false;
+  const rows = CANTOS.map((c, i) => {
+    if (i > save.saga.reached) {
+      if (locked) return "";
+      locked = true;
+      return `<li class="lock"><b>Keep sailing</b><span>Canto ${ROMAN[i]} lies ${(c.from / 10000).toFixed(1)} km out</span></li>`;
+    }
+    const got = save.saga.relics.includes(c.relic.id);
+    return `<li class="${got ? "got" : ""}"><b>Canto ${ROMAN[i]} · ${c.title}</b><p class="epi">${c.epigraph}</p><small>${c.source}</small><p class="tale">${c.tale}</p><span>${got ? `Relic · ${c.relic.name}` : `${c.ask}  ·  relic: ${c.relic.name}`}</span></li>`;
+  }).join("");
+  openPanel(`
+    <h2 id="panel-title">The Voyage · ${have} of ${CANTOS.length} relics</h2>
+    <ul class="codex">${rows}</ul>
+    ${voyageDone(save.saga) ? `<p class="small">${EPILOGUE}</p>` : `<p class="small">Each Canto sits on a stretch of the sea. Reach it, do what it asks, keep the relic.</p>`}
+    <div class="row"><button class="primary" data-act="back" data-autofocus>Back</button></div>
+  `);
+}
+
+/** How to play, on the screen itself, for the first few runs: the real keys, or the real gestures. */
+function legendHtml(): string {
+  return coarse
+    ? `<span><b>Press and hold</b> dive</span><span><b>Lift</b> fly</span><span><b>Surge button</b> burst</span>`
+    : `<span><kbd>Space</kbd> hold: dive</span><span><kbd>Space</kbd> release: fly</span><span><kbd>\u2192</kbd> Surge</span>`;
+}
+legendEl.innerHTML = legendHtml();
+let legendShown = false;
+function syncLegend(): void {
+  const want = (!started || tip >= 0) && save.stats.runs <= 6 && !paused && !over;
+  if (want !== legendShown) {
+    legendShown = want;
+    legendEl.hidden = !want;
+  }
+}
+
 // ---------------------------------------------------------------- input
 
 const pointers = new Set<number>();
@@ -441,6 +636,11 @@ const holding = () => !over && ending < 0 && (pointers.size > 0 || keys.size > 0
 // Dev only: lets the browser tests ask whether the spirit is being held.
 if (import.meta.env.DEV) (window as unknown as { __tw: unknown }).__tw = {
     holding,
+    // The Voyage's state, and a way to bump a counter, for checking relics and whispers in the browser.
+    saga: () => ({ canto: cantoNow, best: cantoBest, relics: [...save.saga.relics], bank: save.bank, events: [...sagaEvents], whispered: [...whispered] }),
+    bump: (k: Counter, n = 1) => {
+      counters[k] += n;
+    },
     pointers: () => pointers.size,
     scale: () => gov.scale,
     force: (s: number) => {
@@ -681,6 +881,7 @@ window.addEventListener("keydown", (e) => {
   } else if (e.code === "KeyC") void saveClip();
   else if (e.code === "KeyM") toggleSound();
   else if (e.code === "KeyH" && !e.repeat) openHowTo();
+  else if (e.code === "KeyV" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && voyageKnown()) openVoyage();
   else if (e.code === "KeyR") document.body.classList.toggle("clean");
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -751,9 +952,9 @@ function shareUrl(): string {
 }
 
 function shareText(): string {
-  return `Tide-Weaver · ${modeName()}\n${fmt(run.score)} flow · streak ×${spirit.bestCombo} · ${(spirit.distance / 10000).toFixed(2)} km\n${songStrip()}\n${shareUrl()}`;
+  const canto = mode === "zen" || quiet() || cantoNow < 0 ? "" : `\nCanto ${ROMAN[cantoBest]} · ${CANTOS[cantoBest].title}${runRelics ? ` · ${runRelics} relic${runRelics > 1 ? "s" : ""} this run` : ""}`;
+  return `Tide-Weaver · ${modeName()}\n${fmt(run.score)} flow · streak ×${spirit.bestCombo} · ${(spirit.distance / 10000).toFixed(2)} km${canto}\n${songStrip()}\n${shareUrl()}`;
 }
-
 async function copy(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -803,7 +1004,7 @@ function postcard(): void {
   x.fillRect(0, 0, c.width, c.height);
   x.fillStyle = "#fff";
   x.font = `500 ${22 * s}px ui-serif, Georgia, serif`;
-  x.fillText("TIDE-WEAVER", 36 * s, c.height - 92 * s);
+  x.fillText(mode === "zen" || quiet() || cantoNow < 0 ? "TIDE-WEAVER" : `TIDE-WEAVER  ·  CANTO ${ROMAN[cantoBest]}  ·  ${CANTOS[cantoBest].title.toUpperCase()}`, 36 * s, c.height - 92 * s);
   x.font = `700 ${44 * s}px ui-rounded, system-ui, sans-serif`;
   x.fillText(`${fmt(run.score)} flow`, 36 * s, c.height - 44 * s);
   x.font = `500 ${16 * s}px ui-rounded, system-ui, sans-serif`;
@@ -848,6 +1049,7 @@ function openPause(): void {
     </div>
     <div class="row">
       <button data-act="goals">Goals · rank ${save.rank + 1}</button>
+      ${voyageKnown() ? `<button data-act="voyage">Voyage · ${save.saga.relics.length}/${CANTOS.length}</button>` : ""}
       <button data-act="workshop">Workshop · ${save.bank} gems</button>
     </div>
     <p class="small">${mode === "zen" ? "Zen: no light to keep, the waves go on forever." : "Perfect dives and rings refill your light. Keep it burning."}</p>
@@ -1017,6 +1219,7 @@ function openGameOver(): void {
   openPanel(`
     <h2 id="panel-title">${mode === "daily" ? `Today's wave · ${today}` : "Your light faded"}</h2>
     <p class="cause">${run.cause}</p>
+    ${voyageLine()}
     <div class="final"><b>${fmt(run.score)}</b><span>flow${isNew ? ` · <strong class="new">new best</strong>` : ` · best ${fmt(Math.max(prevBest, run.score))}`}</span></div>
     ${runStats()}
     <p class="song" aria-label="Your run as notes">${songStrip()}</p>
@@ -1031,6 +1234,7 @@ function openGameOver(): void {
       ${mode === "daily" ? `<button data-act="journey">Journey mode</button>` : `<button data-act="daily">Today's wave</button>`}
       <button data-act="zen">Zen mode</button>
       <button data-act="goals">Goals</button>
+      ${voyageKnown() ? `<button data-act="voyage">Voyage</button>` : ""}
       <button data-act="workshop">Workshop</button>
       <button data-act="auras">Auras & milestones</button>
     </div>
@@ -1172,6 +1376,9 @@ panel.addEventListener("click", async (e) => {
     case "goals":
       openGoals();
       break;
+    case "voyage":
+      openVoyage();
+      break;
     case "workshop":
       openWorkshop();
       break;
@@ -1292,6 +1499,8 @@ const pills = $("pills");
 function syncPills(): void {
   const chest = document.getElementById("chestpill");
   if (chest) chest.hidden = save.chest === today;
+  const vp = document.getElementById("voyagepill");
+  if (vp) vp.hidden = !voyageKnown();
   for (const b of pills.querySelectorAll<HTMLButtonElement>("button[data-pill]")) b.classList.toggle("on", b.dataset.pill === mode);
 }
 pills.addEventListener("click", (e) => {
@@ -1312,7 +1521,8 @@ pills.addEventListener("click", (e) => {
     }
     return;
   }
-  if (p === "goals") openGoals();
+  if (p === "voyage") openVoyage();
+  else if (p === "goals") openGoals();
   else if (p === "workshop") openWorkshop();
   else if (p === "journey" || p === "zen" || p === "daily") {
     switchMode(p);
@@ -1477,6 +1687,7 @@ function tideStep(): void {
     tideDone = true;
     save.bank += 5;
     award("wave");
+    sagaEvents.add("wave");
     renderer.showBanner("You outran the wave · +5 gems");
     score.motif(0, true);
     persist();
@@ -1507,6 +1718,7 @@ function tick(dt: number): void {
   run.idle = idle;
   updateRun(run, spirit, ev, dx, dt, rev);
   tideStep();
+  sagaStep();
   clock += dt;
   renderer.pushTrail(spirit.x, spirit.y);
   save.stats.distance += dx;
@@ -1578,6 +1790,7 @@ function tick(dt: number): void {
     renderer.punchIn(0.1);
     renderer.fx.burst(ev.ringX, ev.ringY, 90, 700, [255, 214, 120], 0, 1.4);
     award("leviathan");
+    sagaEvents.add("rune");
     clipMoment();
   }
   if (ev.plunge) {
@@ -1809,7 +2022,7 @@ function tick(dt: number): void {
   if (spirit.surge > 0) renderer.fx.burst(spirit.x, spirit.y, 2, 280, [190, 230, 255], 0, 0.5);
   if (!surgeHinted && tip === -1 && !spirit.grounded && alt > 240 && run.time > 8 && save.stats.surges === 0) {
     surgeHinted = true;
-    toast(coarse ? "Surge: swipe up, double-tap or add a second finger" : "Surge: Right Arrow, Shift or right-click");
+    toast(coarse ? "Surge: tap the Surge button, swipe up or double-tap" : "Surge: Right Arrow, Shift or right-click");
   }
   if (!obsSeen && alt > OBS_ALT && weights[4] > 0.6 && !spirit.under) revealObservatory();
   if (alt > save.stats.maxAltitude) {
@@ -1906,6 +2119,7 @@ function frame(now: number): void {
   }
   let dt = (now - last) / 1000;
   last = now;
+  birdA += ((cantoBest >= 3 && started && !over ? 1 : 0) - birdA) * Math.min(1, Math.min(dt, 0.1) * 0.7);
   if (dt > 0.1) dt = 0.1;
   if (!paused) {
     // After the light goes out, time slows to a stop before the summary.
@@ -2078,6 +2292,7 @@ function frame(now: number): void {
     storm: stormK(spirit.x),
     fog: lagoonFog(spirit.x),
     ribbon: started && !paused && !over && lofi.locked,
+    bird: birdA,
   });
   if (clips.active) drawClip();
   if (hudFrame++ % 6 === 0) {
@@ -2132,10 +2347,11 @@ function frame(now: number): void {
     lightEl.setAttribute("aria-valuenow", String(Math.round(run.light * 100)));
   }
   const nudge = started && idle > 5 && save.stats.runs < 8 && !over && ending < 0;
-  const tipText = !started ? (titleOn ? "" : coarse ? "Hold anywhere to dive · let go to fly" : "Hold Space to dive · release to fly · Right Arrow to Surge") : tip >= 0 && tip < TIPS.length ? TIPS[tip] : nudge ? `${KEY_HOLD} to dive down the next slope` : "";
+  const tipText = !started ? (titleOn ? "" : coarse ? "Touch and hold to begin" : "Hold Space to begin") : tip >= 0 && tip < TIPS.length ? TIPS[tip] : nudge ? `${KEY_HOLD} to dive down the next slope` : "";
   hintEl.classList.toggle("start", !started);
   if (hintEl.textContent !== tipText) hintEl.textContent = tipText;
   hintEl.hidden = !tipText || paused;
+  syncLegend();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

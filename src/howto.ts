@@ -4,7 +4,7 @@ export const HOWTO_ROWS: readonly (readonly [string, string])[] = [
   ["Let go at the bottom", "fly off the next crest"],
   ["Land along the slope", "a Perfect, and a faster ride"],
   ["Hold in the air", "backflip, then let go to land flat"],
-  ["Swipe up, double-tap or add a finger", "Surge: a burst and a ring magnet"],
+  ["Surge button, swipe up or double-tap", "Surge: a burst and a ring magnet"],
   ["Rings and gems", "refill your light"],
 ];
 

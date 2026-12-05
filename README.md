@@ -21,13 +21,35 @@ A coralctrl game. Free, in the browser, no sign-up. Play: https://tide-weaver.vi
 
 | Key | Action |
 | --- | --- |
-| Space, click, touch | Dive |
-| Shift, X, right-click, second finger, or the Surge button on a touch screen | Surge |
+| Hold Space, click or touch | Dive; let go to fly |
+| Right Arrow, Shift, X, E or right-click | Surge |
+| Touch: Surge button, swipe up, double-tap or a second finger | Surge |
+| V | The Voyage log |
 | C | Save the last 10 seconds as a clip |
 | Space on the summary | Ride again |
 | P or Esc | Pause |
 | M | Sound |
 | R | Hide the interface (for clean recordings) |
+
+## The Voyage
+
+Eleven Cantos along the sea, each one an old story retold on the stretch of water where the game already has a matching moment. A Canto opens with a card (its title, a line, its source), puts one ask in the top-left corner, and pays a relic when you do it. Relics are kept for good and listed in the Voyage log (V, or the Voyage button), with the story behind each Canto once you have reached it. A lantern on a pole of light marks where each Canto begins. After the Fourth Canto a white bird follows you for the rest of the run. The sea whispers a line the first time you breach, ride a whirlpool, grind a rail, thread a shrine, ride a storm or thread the runes. Finish all eleven and the Voyage is done: 25 gems and one last line. Zen shows the cards but asks nothing. The first two runs stay quiet (only the controls), and the Voyage button appears once you reach the second Canto. The end screen shows how far you got and the next relic to go for, and the share text and postcard carry the Canto.
+
+| Canto | From | Title | Story | Ask | Relic |
+| --- | --- | --- | --- | --- | --- |
+| I | 0 km | The Last Lamp | Tennyson, Ulysses | Land 2 perfect dives | Harbour Lamp |
+| II | 0.3 km | The Open Mouth | after Homer, Odyssey XII | Ride a whirlpool | Whirlpool Glass |
+| III | 0.9 km | The Singing Reef | after Homer, Odyssey XII | Fly through 5 rings | Wax Seal |
+| IV | 1.5 km | The White Bird | Coleridge, The Rime of the Ancient Mariner | Surge through 2 rings | Albatross Quill |
+| V | 2.1 km | Full Fathom Five | Shakespeare, The Tempest | Breach out of the water twice | Sea-Change Coral |
+| VI | 2.7 km | The Flood | after the Epic of Gilgamesh, Tablet XI | Outrun the tidal wave | Olive Leaf |
+| VII | 4 km | The Bird of the Valley | after The Thousand and One Nights, Sinbad the Sailor | Ride a thunderhead updraft | Roc Plume |
+| VIII | 5 km | The White Giant | Melville, Moby-Dick | Thread the rune ring | Scrimshaw Tooth |
+| IX | 6.4 km | The Moving Element | Verne, Twenty Thousand Leagues Under the Sea | Breach three times | Nautilus Shell |
+| X | 8 km | The Feather Robe | after The Tale of the Bamboo Cutter | Fly through the eclipse | Robe Thread |
+| XI | 10 km | The Long Way Home | Masefield, Sea-Fever | Reach 12 km | Homestone |
+
+Every source is in the public domain. A line in quotation marks in the game is the author's own; a source that starts with "after" means the line is new, written for the game. A relic pays 3 gems the first time. Nothing in the Voyage touches the physics, so ghosts and daily waves are unchanged.
 
 ## The music grows with you
 

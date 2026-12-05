@@ -17,12 +17,14 @@ Free browser game by coralctrl. Vanilla TypeScript + Vite, Canvas 2D, Web Audio.
 - `src/juice.ts` hit-stop clock and callouts (clean, inches, skill issue); never changes physics results
 - `vite.config.ts` also emits `dist/sw.js`: offline precache of exactly the built files, cache name hashed from the list
 - `src/ghost.ts` input log, link codec and `Replay` (a second spirit on its own Terrain); `src/quests.ts` goal pool and rules; `src/gear.ts` boards and scarves; `src/clip.ts` staggered MediaRecorders for 9:16 clips
+- `src/saga.ts` the Voyage: eleven Cantos (public-domain myths and books), goals, relics, whispers, save cleaning; pure data and rules, never touches physics. `world.ts` draws the Canto lanterns and the white bird; `main.ts` (voyage section) shows cards, the goal chip, relics and the log
 - `src/save.ts` dual-slot checksummed save vault, save codes
 - `src/main.ts` loop, input, UI panels, daily wave, auras, sharing
 - `src/rival.ts` wandering rival and the title autopilot (own Terrain, never touches the player); `gear.ts` also holds the gem upgrade curves (Vessel feeds `rules.ts`; Magnet and Core feed `makeSpirit` and are stored in ghost links)
 - `tests/` physics determinism, run rules, juice, terrain, saves, music
 
 ## Rules
+- The Voyage reads counters and position only. Only public-domain sources; a line in quotes must be the author's exact words, otherwise the source says "after". No italics anywhere (use `font-style: normal`; avoid cite, em, i for text).
 - Keep the game loop allocation-free: reuse event objects, pools and typed arrays.
 - Physics must stay deterministic for a seed and input sequence. The test enforces it. Hit-stop and other juice delay real time only; telemetry fields on StepEvents are read-only.
 - Journey and daily runs end only when the light fades, and the summary always says why. Zen never ends.

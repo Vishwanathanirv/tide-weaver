@@ -5,7 +5,7 @@ import type { Look } from "./surfer";
 import { mulberry32 } from "./rng";
 import type { CalloutKind } from "./juice";
 import { Surfer } from "./surfer";
-import { abyss, birds, caustics, caverns, meteors, deepLife, foreground, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, props, rails, shrines, thunderheads, whirls, type View } from "./world";
+import { abyss, albatross, birds, cantoGates, caustics, caverns, meteors, deepLife, foreground, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, props, rails, shrines, thunderheads, whirls, type View } from "./world";
 
 type RGB = [number, number, number];
 
@@ -224,6 +224,8 @@ export interface FrameState {
   fog: number;
   /** The scarf paints a ribbon of light across the sky (LOCKED IN). */
   ribbon: boolean;
+  /** 0..1: how present the white bird of the Fourth Canto is. */
+  bird: number;
 }
 
 const TRAIL_MAX = 120;
@@ -613,6 +615,7 @@ export class Renderer {
     thunderheads(this.view, f.terrain, f.time, f.flashes && !f.reducedMotion);
     rails(this.view, f.terrain, f.time, f.spirit.rail);
     shrines(this.view, f.terrain, f.time, f.spirit.chainId, f.spirit.chainN, f.spirit.bless);
+    cantoGates(this.view, f.terrain, f.time);
     this.ringsLayer(f);
     this.runes(f);
     this.seaLayer(f, wt);
@@ -631,6 +634,7 @@ export class Renderer {
     hazards(this.view, f.terrain, f.frame, f.hazardsLive, f.spirit.bless);
     props(this.view, f.terrain, f.time);
     this.fogLayer(f, px, py);
+    if (f.bird > 0.02) albatross(this.view, px, py, f.time, f.bird);
     life(this.view, f.terrain, px, py, f.time, wt[MOON] + wt[AUR] * 0.9 + wt[TW] * 0.35);
     perched(this.view, f.terrain, this.perch, px, f.time, mixPal(wt, (p) => p.skyBot, this.tmp));
     this.traces(f);

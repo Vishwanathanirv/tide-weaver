@@ -5,6 +5,7 @@
  */
 import { BOARD_IDS, SCARF_IDS, SKIN_IDS, clampLevel, noUpgrades, type Upgrades } from "./gear";
 import { QUEST_IDS, deal, targetFor, type Counter, type Quest } from "./quests";
+import { cleanSaga, freshSaga, type Saga } from "./saga";
 
 export const AURAS = ["ember", "tide", "moth", "comet", "lotus", "prism", "starlight"] as const;
 export type Aura = (typeof AURAS)[number];
@@ -61,6 +62,8 @@ export interface SaveData {
   /** Goal rank and the three active goals. */
   rank: number;
   quests: Quest[];
+  /** The Voyage: relics earned and the furthest Canto reached. */
+  saga: Saga;
   /** -1 lets the five skies change every minute; 0 to 4 fixes one. */
   sky: number;
   /** Keep the last ten seconds in the background so one tap can save a vertical clip. */
@@ -108,6 +111,7 @@ export function defaults(): SaveData {
     rank: 0,
     sky: -1,
     quests: deal(0),
+    saga: freshSaga(),
     clips: false,
   };
 }
@@ -191,6 +195,7 @@ export function sanitize(raw: unknown): SaveData {
     rank,
     sky: typeof r.sky === "number" && Number.isInteger(r.sky) && r.sky >= -1 && r.sky <= 4 ? r.sky : -1,
     quests: cleanQuests(r.quests, rank),
+    saga: cleanSaga(r.saga),
     clips: typeof r.clips === "boolean" ? r.clips : d.clips,
     daily: daily && typeof daily.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(daily.day) ? { day: daily.day, best: num(daily.best, 0) } : null,
   };

@@ -897,3 +897,248 @@ kbd {
   font-size: 13px;
   color: var(--soft);
 }
+
+/* ---- The Voyage: Canto cards, the chip, whispers, the control legend and the log. Upright type only. */
+
+.voyage {
+  margin: 10px 0 0;
+  max-width: 260px;
+  font-size: 12px;
+  line-height: 1.45;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+
+.voyage .vname {
+  display: block;
+  font-family: var(--serif);
+  letter-spacing: 0.08em;
+  color: var(--soft);
+}
+
+.voyage .vgoal {
+  display: block;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.voyage.done .vgoal {
+  color: var(--warm);
+}
+
+.canto {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  width: min(560px, 88vw);
+  transform: translate(-50%, 10px);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1.1s ease, transform 1.4s ease;
+  text-shadow: 0 2px 18px rgba(4, 6, 24, 0.85);
+  pointer-events: none;
+}
+
+.canto.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.canto .cno {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  text-transform: uppercase;
+  color: var(--warm);
+}
+
+.canto h2 {
+  margin: 8px 0 10px;
+  font: 400 clamp(26px, 5.4vw, 44px) / 1.1 var(--serif);
+  letter-spacing: 0.04em;
+  font-style: normal;
+}
+
+.canto .cquote {
+  margin: 0 auto;
+  max-width: 460px;
+  font: 400 clamp(15px, 2.4vw, 18px) / 1.5 var(--serif);
+  color: var(--ink);
+}
+
+.canto .csrc {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.whisper {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  width: min(520px, 86vw);
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  font: 400 clamp(15px, 2.4vw, 19px) / 1.4 var(--serif);
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  text-shadow: 0 2px 14px rgba(4, 6, 24, 0.9);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  pointer-events: none;
+}
+
+.whisper.on {
+  opacity: 0.92;
+}
+
+.legend {
+  position: absolute;
+  left: 50%;
+  bottom: max(104px, calc(env(safe-area-inset-bottom) + 92px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
+  width: max-content;
+  max-width: 92vw;
+  pointer-events: none;
+}
+
+.legend[hidden] {
+  display: none;
+}
+
+.legend span {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.legend b {
+  margin-right: 8px;
+  color: var(--ink);
+}
+
+.legend kbd {
+  margin: 0 8px 0 0;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: var(--ink);
+  font-size: 12px;
+  opacity: 1;
+}
+
+.codex {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(56vh, 460px);
+  overflow-y: auto;
+  display: grid;
+  gap: 18px;
+}
+
+.codex li {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.codex li.lock {
+  opacity: 0.45;
+  padding-bottom: 10px;
+}
+
+.codex b {
+  font: 400 17px var(--serif);
+  letter-spacing: 0.04em;
+}
+
+.codex .epi {
+  font-weight: 400;
+  margin: 8px 0 2px;
+  font: 400 15px / 1.5 var(--serif);
+}
+
+.codex small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.codex .tale {
+  margin: 10px 0 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--soft);
+}
+
+.codex span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--soft);
+}
+
+.codex li.got span {
+  color: var(--warm);
+}
+
+.voyage-line {
+  margin: 4px 0 10px;
+}
+
+@media (max-width: 480px) {
+  .pills {
+    gap: 8px;
+  }
+
+  .pills button {
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .legend {
+    left: 14px;
+    transform: none;
+    justify-content: flex-start;
+    max-width: calc(100vw - 130px);
+    bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
+  }
+
+  .legend span {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+
+  .canto {
+    top: 42%;
+  }
+
+  .whisper {
+    bottom: 17%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canto,
+  .whisper {
+    transition: opacity 0.2s;
+    transform: translate(-50%, 0);
+  }
+}
