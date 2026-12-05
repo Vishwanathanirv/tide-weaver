@@ -1,4 +1,5 @@
 import { CANTOS, ROMAN } from "./saga";
+import { makeMix, realmAt } from "./realm";
 import { GATE_HEIGHT, LEV_EVERY, METEOR_SETTLE, RING_CHUNK, WHIRL_R, gateShut, railY, spikeUp, BEAT_STEPS, type Rail, type Terrain } from "./terrain";
 
 /** What the world layer needs from the camera. */
@@ -415,6 +416,31 @@ const lh = (n: number) => {
   return x - Math.floor(x);
 };
 
+/** What stands on the horizon in each realm: the sea's rocks and lights, a city's towers, ice. */
+const KINDS_BY_REALM: readonly (readonly string[])[] = [
+  KINDS,
+  KINDS,
+  ["tower", "tower", "pylon", "ruins", "wreck"],
+  ["shard", "berg", "shard", "arch", "ruins"],
+];
+const LM_MIX = makeMix();
+/** One-off sights on the horizon, by kilometre: a door, a balloon, a whale, a sleeping giant, a black slab. */
+export const ODDITIES: Record<number, string> = { 2: "door", 3: "balloon", 4: "whale", 7: "giant", 9: "slab" };
+/** The realm a position belongs to, for choosing scenery. */
+export const realmIndexAt = (x: number): number => {
+  realmAt(x, LM_MIX);
+  return LM_MIX.k > 0.5 ? LM_MIX.b : LM_MIX.a;
+};
+/** Like landmarkKind, but dressed for the realm at x. */
+export function landmarkKindIn(k: number, x: number): string {
+  if (k > 0 && k % 5 === 0) return "colossus";
+  // Things that should not be there: found only by looking.
+  const odd = ODDITIES[k];
+  if (odd) return odd;
+  const list = KINDS_BY_REALM[realmIndexAt(x)];
+  return list[Math.floor(lh(k) * list.length)];
+}
+
 /** Which landmark stands in kilometre slot k: every fifth one is the colossal gate. */
 export function landmarkKind(k: number): "colossus" | (typeof KINDS)[number] {
   if (k > 0 && k % 5 === 0) return "colossus";
@@ -489,6 +515,112 @@ function silhouette(ctx: CanvasRenderingContext2D, kind: string, u: number, k: n
       ctx.lineTo(2.2 * u, 0);
       break;
     }
+    case "door": {
+      // A wooden door standing alone, frame and all.
+      ctx.moveTo(-0.8 * u, 0);
+      ctx.lineTo(-0.8 * u, -2.5 * u);
+      ctx.quadraticCurveTo(0, -3.2 * u, 0.8 * u, -2.5 * u);
+      ctx.lineTo(0.8 * u, 0);
+      ctx.lineTo(0.55 * u, 0);
+      ctx.lineTo(0.55 * u, -2.35 * u);
+      ctx.quadraticCurveTo(0, -2.85 * u, -0.55 * u, -2.35 * u);
+      ctx.lineTo(-0.55 * u, 0);
+      break;
+    }
+    case "balloon":
+      // A balloon's string: the red ball is drawn on top by landmarks().
+      ctx.moveTo(-0.03 * u, 0);
+      ctx.lineTo(-0.03 * u, -3.6 * u);
+      ctx.lineTo(0.03 * u, -3.6 * u);
+      ctx.lineTo(0.03 * u, 0);
+      break;
+    case "whale":
+      // A whale drifting in the sky, far above the ground.
+      ctx.moveTo(-2.2 * u, -4.6 * u);
+      ctx.quadraticCurveTo(-1.4 * u, -5.6 * u, 0, -5.5 * u);
+      ctx.quadraticCurveTo(1.8 * u, -5.4 * u, 2.2 * u, -4.5 * u);
+      ctx.lineTo(2.9 * u, -5.1 * u);
+      ctx.lineTo(2.8 * u, -4.2 * u);
+      ctx.lineTo(3.2 * u, -3.9 * u);
+      ctx.lineTo(2.4 * u, -4.0 * u);
+      ctx.quadraticCurveTo(1.0 * u, -3.4 * u, -0.6 * u, -3.7 * u);
+      ctx.quadraticCurveTo(-1.8 * u, -3.8 * u, -2.2 * u, -4.6 * u);
+      break;
+    case "giant":
+      // A sleeping giant made of machine, sitting with its knees up and its head bowed.
+      ctx.moveTo(-1.9 * u, 0);
+      ctx.lineTo(-1.9 * u, -1.0 * u);
+      ctx.lineTo(-1.2 * u, -1.0 * u);
+      ctx.lineTo(-1.2 * u, -2.6 * u);
+      ctx.lineTo(-0.5 * u, -2.6 * u);
+      ctx.lineTo(-0.5 * u, -3.1 * u);
+      ctx.lineTo(0.3 * u, -3.1 * u);
+      ctx.lineTo(0.3 * u, -2.5 * u);
+      ctx.lineTo(1.0 * u, -2.5 * u);
+      ctx.lineTo(1.0 * u, -1.3 * u);
+      ctx.lineTo(1.9 * u, -1.3 * u);
+      ctx.lineTo(1.9 * u, 0);
+      break;
+    case "slab":
+      // A tall, plain, black slab.
+      ctx.moveTo(-0.45 * u, 0);
+      ctx.lineTo(-0.45 * u, -4.0 * u);
+      ctx.lineTo(0.45 * u, -4.0 * u);
+      ctx.lineTo(0.45 * u, 0);
+      break;
+    case "tower": {
+      // A stepped tower with an antenna.
+      const w = (0.5 + lh(k + 3) * 0.35) * u;
+      ctx.moveTo(-w * 1.5, 0);
+      ctx.lineTo(-w * 1.5, -1.4 * u);
+      ctx.lineTo(-w, -1.4 * u);
+      ctx.lineTo(-w, -2.5 * u);
+      ctx.lineTo(-w * 0.5, -2.5 * u);
+      ctx.lineTo(-w * 0.5, -3.2 * u);
+      ctx.lineTo(-0.03 * u, -3.2 * u);
+      ctx.lineTo(-0.03 * u, -4.1 * u);
+      ctx.lineTo(0.03 * u, -4.1 * u);
+      ctx.lineTo(0.03 * u, -3.2 * u);
+      ctx.lineTo(w * 0.5, -3.2 * u);
+      ctx.lineTo(w * 0.5, -2.1 * u);
+      ctx.lineTo(w * 1.1, -2.1 * u);
+      ctx.lineTo(w * 1.1, -0.9 * u);
+      ctx.lineTo(w * 1.7, -0.9 * u);
+      ctx.lineTo(w * 1.7, 0);
+      break;
+    }
+    case "pylon":
+      // A lattice mast: a long thin triangle with a crossbar.
+      ctx.moveTo(-0.7 * u, 0);
+      ctx.lineTo(-0.05 * u, -3.6 * u);
+      ctx.lineTo(0.05 * u, -3.6 * u);
+      ctx.lineTo(0.7 * u, 0);
+      ctx.lineTo(0.5 * u, 0);
+      ctx.lineTo(0.02 * u, -2.6 * u);
+      ctx.lineTo(-0.02 * u, -2.6 * u);
+      ctx.lineTo(-0.5 * u, 0);
+      break;
+    case "shard":
+      // Three blades of ice leaning together.
+      ctx.moveTo(-1.2 * u, 0);
+      ctx.lineTo(-0.9 * u, -1.7 * u);
+      ctx.lineTo(-0.55 * u, -0.6 * u);
+      ctx.lineTo(-0.1 * u, -3.2 * u);
+      ctx.lineTo(0.35 * u, -0.9 * u);
+      ctx.lineTo(0.8 * u, -2.0 * u);
+      ctx.lineTo(1.2 * u, 0);
+      break;
+    case "berg":
+      // A broad iceberg with a cut shoulder.
+      ctx.moveTo(-2.0 * u, 0);
+      ctx.lineTo(-1.5 * u, -0.9 * u);
+      ctx.lineTo(-0.7 * u, -1.0 * u);
+      ctx.lineTo(-0.3 * u, -2.0 * u);
+      ctx.lineTo(0.4 * u, -1.5 * u);
+      ctx.lineTo(0.9 * u, -1.8 * u);
+      ctx.lineTo(1.5 * u, -0.7 * u);
+      ctx.lineTo(2.1 * u, 0);
+      break;
     case "wreck":
       // A hull on its side, a snapped mast and a torn sail.
       ctx.moveTo(-1.8 * u, 0);
@@ -533,7 +665,7 @@ export function landmarks(v: View, camX: number, groundY: number, time: number, 
   for (let k = first; k <= last; k++) {
     const wx = landmarkX(k);
     const sx = v.w * 0.5 + (wx - camX) * LM_PARALLAX * v.scale;
-    const kind = landmarkKind(k);
+    const kind = landmarkKindIn(k, wx);
     const big = kind === "colossus";
     const reach = big ? 3.6 * u * 1.5 : 2.2 * u * 1.5;
     if (sx < -reach || sx > v.w + reach) continue;
@@ -545,6 +677,15 @@ export function landmarks(v: View, camX: number, groundY: number, time: number, 
     ctx.fillStyle = `rgb(${tint[0] * 0.62 | 0},${tint[1] * 0.62 | 0},${tint[2] * 0.7 | 0})`;
     silhouette(ctx, kind, size, k);
     ctx.fill();
+    if (kind === "balloon") {
+      ctx.fillStyle = "#d2352c";
+      ctx.beginPath();
+      ctx.ellipse(0, -4.3 * size, 0.55 * size, 0.7 * size, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === "giant" && night > 0.1) {
+      ctx.fillStyle = `rgba(255,190,110,${0.9 * night})`;
+      ctx.fillRect(-0.1 * size, -2.95 * size, 0.28 * size, 0.1 * size);
+    }
     if (flagAt) {
       // A tattered banner on top of the stack, streaming in the wind.
       const [fx, fy] = flagAt;
@@ -608,7 +749,7 @@ export function landmarks(v: View, camX: number, groundY: number, time: number, 
         ctx.lineTo(dir * size * 9, lampY + size * 0.5);
         ctx.closePath();
         ctx.fill();
-      } else if (kind === "ruins" || kind === "wreck") {
+      } else if (kind === "ruins" || kind === "wreck" || kind === "tower") {
         ctx.fillStyle = "rgba(255,206,130,0.7)";
         for (let i = 0; i < 3; i++) ctx.fillRect((-0.8 + i * 0.7) * size, -size * (0.35 + lh(k + i) * 0.2), size * 0.1, size * 0.14);
       } else if (big) {
@@ -926,13 +1067,13 @@ export function thunderheads(v: View, t: Terrain, time: number, flashes: boolean
       const sy = v.sy(cl.y);
       const r = cl.r * v.scale;
       if (sx < -r * 2 || sx > v.w + r * 2) continue;
-      ctx.fillStyle = "rgba(70,44,34,0.9)";
+      ctx.fillStyle = "rgba(38,34,52,0.9)";
       for (const [dx, dy, k] of BLOBS) {
         ctx.beginPath();
         ctx.arc(sx + dx * r, sy - dy * r * 0.7, r * 0.62 * k, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = "rgba(150,102,70,0.4)";
+      ctx.fillStyle = "rgba(110,100,140,0.4)";
       for (const [dx, dy, k] of BLOBS) {
         ctx.beginPath();
         ctx.arc(sx + dx * r, sy - dy * r * 0.7 - r * 0.12, r * 0.4 * k, 0, Math.PI * 2);

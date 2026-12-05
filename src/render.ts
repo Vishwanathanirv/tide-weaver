@@ -2,6 +2,7 @@ import type { Spirit } from "./physics";
 import { RING_CHUNK, type Terrain } from "./terrain";
 import type { Aura } from "./save";
 import type { Look } from "./surfer";
+import { makeMix, realmAt, type RealmMix } from "./realm";
 import { mulberry32 } from "./rng";
 import type { CalloutKind } from "./juice";
 import { Surfer } from "./surfer";
@@ -14,7 +15,7 @@ type RGB = [number, number, number];
  * aurora, layered paper-cut dawn and sumi-e ink rain. Every layer is drawn per style and
  * blended by weight, so the crossfades are real changes of paint, not colour tints.
  */
-export const STYLES = ["Amber Dusk", "Blue Hour", "Ember Night", "Noon Gold", "Dust Storm"] as const;
+export const STYLES = ["Dusk", "Night", "Haze", "Noon", "Storm"] as const;
 export const STYLE_COUNT = STYLES.length;
 const TW = 0;
 const MOON = 1;
@@ -35,13 +36,54 @@ interface Palette {
 
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
-const PAL: Palette[] = [
+const DUNES: Palette[] = [
   { skyTop: hex("#3a2748"), skyBot: hex("#f0a062"), m: [hex("#c0725a"), hex("#9a5048"), hex("#683a40")], seaTop: hex("#ee9a56"), seaBot: hex("#8c4332"), line: hex("#ffe5be"), accent: hex("#ffcf8a"), orb: hex("#fff1d2") },
   { skyTop: hex("#050818"), skyBot: hex("#2c3b75"), m: [hex("#2e3160"), hex("#212650"), hex("#161a3c")], seaTop: hex("#4c4784"), seaBot: hex("#1a1842"), line: hex("#d4dcff"), accent: hex("#aab8ff"), orb: hex("#f2f5ff") },
   { skyTop: hex("#10050a"), skyBot: hex("#6a2420"), m: [hex("#55222a"), hex("#3b171e"), hex("#240b12")], seaTop: hex("#a63d22"), seaBot: hex("#3a1213"), line: hex("#ffb680"), accent: hex("#ff8650"), orb: hex("#ffe7cf") },
   { skyTop: hex("#f6c98a"), skyBot: hex("#fff2da"), m: [hex("#f2a860"), hex("#da8444"), hex("#ac5a34")], seaTop: hex("#f2a84e"), seaBot: hex("#b8582c"), line: hex("#fff7e4"), accent: hex("#ff9f43"), orb: hex("#fffaf0") },
   { skyTop: hex("#4b3a30"), skyBot: hex("#bb9d7c"), m: [hex("#917560"), hex("#6d5646"), hex("#483629")], seaTop: hex("#8c6d56"), seaBot: hex("#3d2c22"), line: hex("#f2e2cc"), accent: hex("#ffd9b0"), orb: hex("#fff4e4") },
 ];
+const TIDES: Palette[] = [
+  { skyTop: hex("#241f52"), skyBot: hex("#e8957d"), m: [hex("#8a6aa8"), hex("#6d4f93"), hex("#4b3777")], seaTop: hex("#3d5c9c"), seaBot: hex("#141a42"), line: hex("#ffe2cf"), accent: hex("#ffd39a"), orb: hex("#fff3d6") },
+  { skyTop: hex("#02040f"), skyBot: hex("#0e2150"), m: [hex("#101a40"), hex("#0b1434"), hex("#070d24")], seaTop: hex("#0a2a52"), seaBot: hex("#01040b"), line: hex("#cfe6ff"), accent: hex("#9fd0ff"), orb: hex("#eef6ff") },
+  { skyTop: hex("#03141c"), skyBot: hex("#1c3a4c"), m: [hex("#21404d"), hex("#17313d"), hex("#0e212a")], seaTop: hex("#0f3a44"), seaBot: hex("#03131a"), line: hex("#8affd6"), accent: hex("#c59bff"), orb: hex("#eafff7") },
+  { skyTop: hex("#ffc27a"), skyBot: hex("#fff0d2"), m: [hex("#f0956b"), hex("#d2654f"), hex("#97404a")], seaTop: hex("#2c7a78"), seaBot: hex("#123d46"), line: hex("#fff7e4"), accent: hex("#ff9f43"), orb: hex("#fffaf0") },
+  { skyTop: hex("#252a31"), skyBot: hex("#8d939c"), m: [hex("#5a5f68"), hex("#3b3f46"), hex("#22252a")], seaTop: hex("#2a2f36"), seaBot: hex("#0b0d10"), line: hex("#ece9e1"), accent: hex("#d7e3ee"), orb: hex("#ffffff") },
+];
+const CITY: Palette[] = [
+  { skyTop: hex("#1a1038"), skyBot: hex("#d6547f"), m: [hex("#4a2a6e"), hex("#351f58"), hex("#231440")], seaTop: hex("#3a2a66"), seaBot: hex("#0c0a22"), line: hex("#ff8ae0"), accent: hex("#5ef0ff"), orb: hex("#ffe0f5") },
+  { skyTop: hex("#020813"), skyBot: hex("#0b3a52"), m: [hex("#0f3550"), hex("#0b2740"), hex("#081a2e")], seaTop: hex("#0e2f4a"), seaBot: hex("#02060d"), line: hex("#5ef0ff"), accent: hex("#ff5ec8"), orb: hex("#e6fbff") },
+  { skyTop: hex("#12041a"), skyBot: hex("#5a1a5e"), m: [hex("#4d1a55"), hex("#35103f"), hex("#220a2b")], seaTop: hex("#6b1f63"), seaBot: hex("#14061a"), line: hex("#ff6bd6"), accent: hex("#6bf0ff"), orb: hex("#ffe6fb") },
+  { skyTop: hex("#f2a36a"), skyBot: hex("#ffd9b0"), m: [hex("#d97a6a"), hex("#b25563"), hex("#7c3a55")], seaTop: hex("#3b5a7a"), seaBot: hex("#17263b"), line: hex("#fff0dd"), accent: hex("#ff8a4a"), orb: hex("#fff6e6") },
+  { skyTop: hex("#2a2f3a"), skyBot: hex("#7a8696"), m: [hex("#566274"), hex("#3a4352"), hex("#232a35")], seaTop: hex("#2a3340"), seaBot: hex("#0b0f15"), line: hex("#cfe6ff"), accent: hex("#7fe0ff"), orb: hex("#ffffff") },
+];
+const GLASS: Palette[] = [
+  { skyTop: hex("#1d2c5a"), skyBot: hex("#b8c9ee"), m: [hex("#7f95c9"), hex("#5a70ab"), hex("#3d5088")], seaTop: hex("#bcd0f0"), seaBot: hex("#4f6aa8"), line: hex("#ffffff"), accent: hex("#bfe3ff"), orb: hex("#f6fbff") },
+  { skyTop: hex("#01030c"), skyBot: hex("#0a1a3c"), m: [hex("#14264f"), hex("#0d1b3c"), hex("#071228")], seaTop: hex("#1b3b6f"), seaBot: hex("#030813"), line: hex("#d6f0ff"), accent: hex("#8fe3ff"), orb: hex("#f2fbff") },
+  { skyTop: hex("#03141c"), skyBot: hex("#1c3a4c"), m: [hex("#21404d"), hex("#17313d"), hex("#0e212a")], seaTop: hex("#0f3a44"), seaBot: hex("#03131a"), line: hex("#8affd6"), accent: hex("#c59bff"), orb: hex("#eafff7") },
+  { skyTop: hex("#cfe3f7"), skyBot: hex("#f6fbff"), m: [hex("#a9c6e6"), hex("#86a8d4"), hex("#5f84b8")], seaTop: hex("#e8f2ff"), seaBot: hex("#8fb0d8"), line: hex("#ffffff"), accent: hex("#7cc6ff"), orb: hex("#fffef6") },
+  { skyTop: hex("#8d9aa8"), skyBot: hex("#dfe6ee"), m: [hex("#a6b2c0"), hex("#8794a4"), hex("#6a7888")], seaTop: hex("#c9d4e0"), seaBot: hex("#7e8c9c"), line: hex("#ffffff"), accent: hex("#cfe6ff"), orb: hex("#ffffff") },
+];
+/** Palettes by realm, in the order of REALMS: the Tides, the Dunes, the Rain City, the Glass Reach. */
+const PALS: Palette[][] = [TIDES, DUNES, CITY, GLASS];
+const RMIX: RealmMix = makeMix();
+const realmW = (m: RealmMix, i: number): number => (m.a === i ? 1 - m.k : 0) + (m.b === i ? m.k : 0);
+/** The realms at the camera, set each frame; palettes melt between them as you cross a border. */
+let RA = 0;
+let RB = 0;
+let RK = 0;
+const palColor = (i: number, pick: (p: Palette) => RGB, out: RGB): RGB => {
+  const a = pick(PALS[RA][i]);
+  const b = pick(PALS[RB][i]);
+  out[0] = a[0] + (b[0] - a[0]) * RK;
+  out[1] = a[1] + (b[1] - a[1]) * RK;
+  out[2] = a[2] + (b[2] - a[2]) * RK;
+  return out;
+};
+const PTMP: RGB = [0, 0, 0];
+const PICK_LINE = (p: Palette): RGB => p.line;
+const PICK_ACCENT = (p: Palette): RGB => p.accent;
+const EYES: readonly number[] = [-46, 46];
 
 const ZONE_TINT: RGB[] = [hex("#ffd9a0"), hex("#ffc08a"), hex("#ffe9c4"), hex("#f2b0a0")];
 
@@ -56,7 +98,7 @@ function mixPal(w: readonly number[], pick: (p: Palette) => RGB, out: RGB): RGB 
   out[0] = out[1] = out[2] = 0;
   for (let i = 0; i < STYLE_COUNT; i++) {
     if (w[i] <= 0) continue;
-    const c = pick(PAL[i]);
+    const c = palColor(i, pick, PTMP);
     out[0] += c[0] * w[i];
     out[1] += c[1] * w[i];
     out[2] += c[2] * w[i];
@@ -219,6 +261,8 @@ export interface FrameState {
   /** The wandering rival spirit, same shape, drawn in warm light. */
   /** Worn rider skin id. */
   skin?: string;
+  /** Board id, for its shape. */
+  board?: string;
   rival?: { x: number; y: number; angle: number; a: number } | null;
   /** The title is showing (waiting for the first press), and how much of it is left (1 to 0). */
   title: boolean;
@@ -233,6 +277,8 @@ export interface FrameState {
   ribbon: boolean;
   /** 0..1: how present the white bird of the Fourth Canto is. */
   bird: number;
+  /** The Hunter behind you: how far back, or null when there is none in sight. */
+  hunter: { gap: number } | null;
 }
 
 const TRAIL_MAX = 120;
@@ -252,7 +298,7 @@ export class Renderer {
   private seaN = 0;
   private trail = new Float32Array(TRAIL_MAX * 2);
   private trailCap = 48;
-  private look: Look = { scarf: 1, surgeReady: false, surgeOn: 0, crouch: 0, lean: 0, arms: 0, flex: 0, skin: "nomad" };
+  private look: Look = { scarf: 1, surgeReady: false, surgeOn: 0, crouch: 0, lean: 0, arms: 0, flex: 0, skin: "nomad", board: "wake" };
   private shockX = new Float32Array(8);
   private shockY = new Float32Array(8);
   private shockAge = new Float32Array(8).fill(9);
@@ -284,6 +330,8 @@ export class Renderer {
   private moonX = 0;
   private moonY = 0;
   private zoom = 1;
+  /** The camera view: how close it sits, on top of the speed-driven zoom. */
+  private viewK = 1;
   private punch = 0;
   private bars = 0;
   private barsTarget = 0;
@@ -476,6 +524,10 @@ export class Renderer {
   }
 
   /** A quick zoom-in that settles back, for impact. */
+  setView(k: number): void {
+    this.viewK = k;
+  }
+
   punchIn(amount: number): void {
     this.punch = Math.max(this.punch, amount);
   }
@@ -542,6 +594,10 @@ export class Renderer {
   }
 
   draw(f: FrameState): void {
+    realmAt(this.camX, RMIX);
+    RA = RMIX.a;
+    RB = RMIX.b;
+    RK = RMIX.k;
     const { ctx, w, h } = this;
     const s = f.spirit;
     const px = lerp(s.px, s.x, f.alpha);
@@ -571,7 +627,7 @@ export class Renderer {
     this.roll = ease(this.roll, rollTarget, 3.2);
     this.tilt *= Math.exp(-f.dt * 2.4);
     this.punch = Math.max(0, this.punch - f.dt * 0.35);
-    this.scale = this.zoom * (1 + (f.reducedMotion ? 0 : this.punch));
+    this.scale = this.zoom * this.viewK * (1 + (f.reducedMotion ? 0 : this.punch));
     this.bars += (this.barsTarget - this.bars) * (1 - Math.exp(-f.dt * 5));
     this.camX = px + this.pan;
     const depth = Math.max(0, ground - py);
@@ -638,6 +694,7 @@ export class Renderer {
     meteors(this.view, f.terrain, f.time, f.frame);
     hazards(this.view, f.terrain, f.frame, f.hazardsLive, f.spirit.bless);
     this.fogLayer(f, px, py);
+    this.hunterLayer(f);
     if (f.bird > 0.02) albatross(this.view, px, py, f.time, f.bird);
     life(this.view, f.terrain, f.time, wt[MOON] + wt[AUR] * 0.9 + wt[TW] * 0.35);
     perched(this.view, f.terrain, this.perch, px, f.time, mixPal(wt, (p) => p.skyBot, this.tmp));
@@ -912,7 +969,7 @@ export class Renderer {
           [AUR, wt[AUR]],
         ] as const) {
           if (wgt < 0.01) continue;
-          const glow = layer === 2 ? PAL[i].line : PAL[i].accent;
+          const glow = palColor(i, layer === 2 ? PICK_LINE : PICK_ACCENT, PTMP);
           ctx.strokeStyle = css(glow, 0.1 * wgt);
           ctx.lineWidth = 8;
           strokeRidge();
@@ -1297,6 +1354,7 @@ export class Renderer {
     this.poseFlex += (clamp(ay / 1500, -1, 1) - this.poseFlex) * (1 - Math.exp(-f.dt * 10));
     this.look.flex = this.poseFlex;
     this.look.skin = f.skin ?? "nomad";
+    this.look.board = f.board ?? "wake";
     this.look.crouch = this.poseCrouch;
     this.look.lean = this.poseLean;
     this.look.arms = this.poseArms;
@@ -1330,11 +1388,11 @@ export class Renderer {
     if (k < 0.02) return;
     const { ctx, w, h } = this;
     const g = ctx.createLinearGradient(0, 0, 0, h * 0.62);
-    g.addColorStop(0, `rgba(30,14,8,${0.7 * k})`);
-    g.addColorStop(1, "rgba(30,14,8,0)");
+    g.addColorStop(0, `rgba(12,10,22,${0.7 * k})`);
+    g.addColorStop(1, "rgba(12,10,22,0)");
     ctx.fillStyle = g;
     ctx.fillRect(-20, -20, w + 40, h * 0.62 + 20);
-    ctx.fillStyle = `rgba(58,34,26,${0.8 * k})`;
+    ctx.fillStyle = `rgba(30,28,46,${0.8 * k})`;
     const span = w + 400;
     for (let i = 0; i < 9; i++) {
       const cx = ((((i * 263 - this.camX * 0.05 * this.scale - f.time * 5) % span) + span) % span) - 200;
@@ -1531,6 +1589,40 @@ export class Renderer {
   }
 
   /** The tidal wave: a wall of dark water with a foaming, curling crest, closing in from the left. */
+  /** The Hunter: a dark dome rising out of the ground behind you, with two eyes, bigger the closer it is. */
+  private hunterLayer(f: FrameState): void {
+    const hu = f.hunter;
+    if (!hu) return;
+    const { ctx } = this;
+    const hx = f.spirit.x - hu.gap;
+    const x = this.sx(hx);
+    if (x < -420 || x > this.w + 420) return;
+    const near = clamp(1 - hu.gap / 2400, 0, 1);
+    const s = (0.7 + near * 1.3) * this.scale;
+    const gy = this.sy(f.terrain.height(hx)) + 12 * s;
+    const breathe = 1 + 0.025 * Math.sin(f.time * 2.2);
+    ctx.save();
+    ctx.translate(x, gy);
+    ctx.globalAlpha = 0.55 + 0.4 * near;
+    ctx.fillStyle = "rgb(7,4,11)";
+    ctx.beginPath();
+    ctx.moveTo(-210 * s, 0);
+    ctx.bezierCurveTo(-200 * s, -250 * s * breathe, -70 * s, -300 * s * breathe, 0, -300 * s * breathe);
+    ctx.bezierCurveTo(70 * s, -300 * s * breathe, 200 * s, -250 * s * breathe, 210 * s, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = "lighter";
+    const flicker = 0.75 + 0.25 * Math.sin(f.time * 7.3);
+    for (const ex of EYES) {
+      const g = ctx.createRadialGradient(ex * s, -170 * s, 0, ex * s, -170 * s, 46 * s);
+      g.addColorStop(0, `rgba(255,96,48,${(0.45 + 0.5 * near) * flicker})`);
+      g.addColorStop(1, "rgba(255,60,30,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect((ex - 50) * s, -220 * s, 100 * s, 100 * s);
+    }
+    ctx.restore();
+  }
+
   private tideLayer(f: FrameState): void {
     const t = f.tide;
     if (!t || t.a <= 0.01) return;
@@ -1785,11 +1877,14 @@ export class Renderer {
 
   private weatherLayer(f: FrameState, wt: number[]): void {
     const { ctx, w, h } = this;
-    if (wt[INK] > 0.01) {
-      ctx.strokeStyle = `rgba(255,226,186,${0.3 * wt[INK]})`;
+    const sand = realmW(RMIX, 1) * (0.35 + 0.65 * wt[INK]);
+    const rain = realmW(RMIX, 2) * 0.9 + realmW(RMIX, 0) * wt[INK] * 0.7;
+    const snow = realmW(RMIX, 3);
+    if (sand > 0.02) {
+      ctx.strokeStyle = `rgba(255,226,186,${0.3 * sand})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      const grains = Math.round(120 * this.fx.density);
+      const grains = Math.round(120 * this.fx.density * sand);
       for (let i = 0; i < grains; i++) {
         const x = w - ((f.time * (900 + (i % 7) * 120) + i * 173) % (w + 160)) + 80;
         const y = ((i * 61.7) % h) * 0.92 + h * 0.04 + Math.sin(f.time * 0.7 + i) * 6;
@@ -1797,6 +1892,29 @@ export class Renderer {
         ctx.lineTo(x + 46 + (i % 5) * 10, y + 7);
       }
       ctx.stroke();
+    }
+    if (rain > 0.02) {
+      ctx.strokeStyle = `rgba(190,222,255,${0.38 * rain})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const drops = Math.round(160 * this.fx.density * rain);
+      for (let i = 0; i < drops; i++) {
+        const sx = (i * 97.3 + f.time * 70 - this.camX * 0.3) % (w + 80);
+        const x = sx < 0 ? sx + w + 80 : sx;
+        const y = (i * 53.7 + f.time * (760 + (i % 7) * 70)) % (h + 40);
+        ctx.moveTo(x - 40, y - 24);
+        ctx.lineTo(x - 40 - 8, y + 6);
+      }
+      ctx.stroke();
+    }
+    if (snow > 0.02 && !f.reducedMotion) {
+      ctx.fillStyle = `rgba(255,255,255,${0.7 * snow})`;
+      const flakes = Math.round(90 * this.fx.density * snow);
+      for (let i = 0; i < flakes; i++) {
+        const x = (((i * 131.3 + f.time * (14 + (i % 5) * 6) - this.camX * 0.25) % (w + 40)) + w + 40) % (w + 40);
+        const y = (i * 71.9 + f.time * (40 + (i % 4) * 22)) % (h + 20);
+        ctx.fillRect(x + Math.sin(f.time + i) * 8, y, 1.6 + (i % 3) * 0.7, 1.6 + (i % 3) * 0.7);
+      }
     }
     const sp = Math.max((f.speed - 900) / 1300, f.surge * 0.9);
     if (sp > 0 && !f.reducedMotion) {

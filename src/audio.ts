@@ -256,6 +256,15 @@ export class Score {
   }
 
   /** The tidal wave closing in: a sub-bass rumble that grows with `k` (0 far, 1 on top of you). */
+  /** One heartbeat, for when something is close. */
+  heartbeat(level: number): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime;
+    this.thump(t + 0.02, 0.34 * level);
+    this.thump(t + 0.2, 0.2 * level);
+  }
+
   setRumble(k: number): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

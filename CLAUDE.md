@@ -17,6 +17,8 @@ Free browser game by coralctrl. Vanilla TypeScript + Vite, Canvas 2D, Web Audio.
 - `src/juice.ts` hit-stop clock and callouts (clean, inches, skill issue); never changes physics results
 - `vite.config.ts` also emits `dist/sw.js`: offline precache of exactly the built files, cache name hashed from the list
 - `src/ghost.ts` input log, link codec and `Replay` (a second spirit on its own Terrain); `src/quests.ts` goal pool and rules; `src/gear.ts` boards and scarves; `src/clip.ts` staggered MediaRecorders for 9:16 clips
+- `src/realm.ts` the four realms (Tides, Dunes, Rain City, Glass Reach): where each begins, how they melt, weights; `terrain.ts` adds each realm's exact-slope ground shape (physics: ghost VERSION bumps if it changes); `render.ts` has a palette set per realm and weather per realm; `world.ts` has skylines per realm and the one-off ODDITIES
+- `src/hunter.ts` the Hunter: pure pursuit rules (gap, hearing, hiding), tested; `main.ts` (the hunter section) wires the vignette, heartbeat, whispers and the catch
 - `src/saga.ts` the Voyage: eleven Cantos (public-domain myths and books), goals, relics, whispers, save cleaning; pure data and rules, never touches physics. `world.ts` draws the Canto lanterns and the white bird; `main.ts` (voyage section) shows cards, the goal chip, relics and the log
 - `src/save.ts` dual-slot checksummed save vault, save codes
 - `src/main.ts` loop, input, UI panels, daily wave, auras, sharing

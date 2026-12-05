@@ -12,7 +12,7 @@ export interface QuestDef {
 }
 
 export const QUEST_DEFS: readonly QuestDef[] = [
-  { id: "breach", text: (n) => `Burst out of the sand ${n} times in one run`, targets: [3, 4, 6, 8] },
+  { id: "breach", text: (n) => `Burst out of the surface ${n} times in one run`, targets: [3, 4, 6, 8] },
   { id: "perfect", text: (n) => `${n} perfect dives in one run`, targets: [8, 12, 18, 25] },
   { id: "ring", text: (n) => `Fly through ${n} rings in one run`, targets: [12, 18, 26, 36] },
   { id: "centre", text: (n) => `${n} dead-centre rings in one run`, targets: [3, 5, 8, 12] },
@@ -25,9 +25,9 @@ export const QUEST_DEFS: readonly QuestDef[] = [
   { id: "thread", text: (n) => `Thread ${n} split rings`, targets: [2, 3, 4, 6] },
   { id: "doubleFlip", text: (n) => (n > 1 ? `Land ${n} double backflips` : "Land a double backflip"), targets: [1, 2, 3, 4] },
   { id: "surgeRing", text: (n) => `Catch ${n} rings during Surges`, targets: [3, 5, 7, 10] },
-  { id: "plunge", text: (n) => `Dive under the sand ${n} times`, targets: [4, 6, 8, 11] },
+  { id: "plunge", text: (n) => `Dive under the surface ${n} times`, targets: [4, 6, 8, 11] },
   { id: "rail", text: (n) => (n > 1 ? `Grind ${n} sky-rails` : "Grind a sky-rail"), targets: [1, 2, 3, 4] },
-  { id: "whirl", text: (n) => (n > 1 ? `Ride ${n} sand vortices` : "Ride a sand vortex"), targets: [1, 2, 3, 4] },
+  { id: "whirl", text: (n) => (n > 1 ? `Ride ${n} vortices` : "Ride a vortex"), targets: [1, 2, 3, 4] },
   { id: "bless", text: (n) => (n > 1 ? `Earn ${n} Spirit Blessings` : "Earn a Spirit Blessing"), targets: [1, 1, 2, 3] },
   { id: "storm", text: (n) => (n > 1 ? `Ride ${n} storm updrafts` : "Ride a storm updraft"), targets: [1, 2, 3, 4] },
 ];

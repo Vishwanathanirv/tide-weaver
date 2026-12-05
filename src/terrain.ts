@@ -1,6 +1,14 @@
 import { mulberry32 } from "./rng";
+import { REALM_BLEND, REALM_LEN, realmWeights } from "./realm";
 
 const TAU = Math.PI * 2;
+
+/** The ground of each realm beyond the Tides: how tall, and how sharp. The dune is negative on purpose: gentle to climb, steep to dive. */
+const DUNE_A = -55;
+const CITY_A = 58;
+const CITY_S = 2.4;
+const ICE_A = 78;
+const ICE_E = 0.14;
 
 export interface Ring {
   /** Shrine gate: the chain it belongs to (a chunk index) and its place in the chain of three; -1 for an ordinary ring. */
@@ -119,7 +127,7 @@ export const LEV_W = 620;
 export const RUNE_OFFSET = 1100;
 
 /** Four kinds of shore, each with its own instrument. */
-export const ZONES = ["Harp Dunes", "Glass Flats", "Reed Wells", "Deep Strings"] as const;
+export const ZONES = ["The Harp Line", "The Glass Line", "The Reed Line", "The String Line"] as const;
 export const ZONE_LENGTH = 6000;
 export const RING_CHUNK = 2000;
 export const KM_UNITS = 10000;
@@ -165,6 +173,14 @@ export class Terrain {
   private p: number[];
   private modK: number;
   private modP: number;
+  private dk: number;
+  private dp: number;
+  private ck: number;
+  private cp: number;
+  private ik: number;
+  private ip: number;
+  private w = [0, 0, 0, 0];
+  private dw = [0, 0, 0, 0];
   private cache = new Map<number, Chunk>();
   private active: Collapse[] = [];
 
@@ -177,6 +193,12 @@ export class Terrain {
     this.p = [r() * TAU, r() * TAU, r() * TAU];
     this.modK = TAU / (8000 + r() * 3000);
     this.modP = r() * TAU;
+    this.dk = TAU / (1400 + r() * 300);
+    this.dp = r() * TAU;
+    this.ck = TAU / (950 + r() * 200);
+    this.cp = r() * TAU;
+    this.ik = TAU / (1200 + r() * 250);
+    this.ip = r() * TAU;
   }
 
   private grow(x: number): number {
@@ -218,9 +240,57 @@ export class Terrain {
     return dh * (1 - ss) - (h * 6 * v * (1 - v)) / KICK_DROP;
   }
 
+  /**
+   * What each realm adds to the ground. Dunes climb gently and fall steeply; the city is a stair of
+   * rooftops joined by ramps; the Glass Reach has sharp ridges and soft hollows. The Tides add
+   * nothing: they are the swells themselves. Realms melt into each other, so the ground never jumps.
+   */
+  private shapeH(x: number): number {
+    if (x < REALM_LEN - REALM_BLEND / 2) return 0;
+    const w = this.w;
+    realmWeights(x, w);
+    let h = 0;
+    if (w[1] > 0) {
+      const u = this.dk * x + this.dp;
+      h += w[1] * DUNE_A * (Math.sin(u) + 0.5 * Math.sin(2 * u) + 0.33 * Math.sin(3 * u));
+    }
+    if (w[2] > 0) h += w[2] * CITY_A * Math.tanh(CITY_S * Math.sin(this.ck * x + this.cp));
+    if (w[3] > 0) {
+      const q = Math.sin(this.ik * x + this.ip);
+      h -= w[3] * ICE_A * Math.sqrt(q * q + ICE_E * ICE_E);
+    }
+    return h;
+  }
+
+  private shapeS(x: number): number {
+    if (x < REALM_LEN - REALM_BLEND / 2) return 0;
+    const w = this.w;
+    const dw = this.dw;
+    realmWeights(x, w, dw);
+    let s = 0;
+    if (w[1] > 0 || dw[1] !== 0) {
+      const u = this.dk * x + this.dp;
+      const f = DUNE_A * (Math.sin(u) + 0.5 * Math.sin(2 * u) + 0.33 * Math.sin(3 * u));
+      const df = DUNE_A * this.dk * (Math.cos(u) + Math.cos(2 * u) + 0.99 * Math.cos(3 * u));
+      s += dw[1] * f + w[1] * df;
+    }
+    if (w[2] > 0 || dw[2] !== 0) {
+      const u = this.ck * x + this.cp;
+      const t = Math.tanh(CITY_S * Math.sin(u));
+      s += dw[2] * CITY_A * t + w[2] * CITY_A * CITY_S * this.ck * Math.cos(u) * (1 - t * t);
+    }
+    if (w[3] > 0 || dw[3] !== 0) {
+      const u = this.ik * x + this.ip;
+      const q = Math.sin(u);
+      const r = Math.sqrt(q * q + ICE_E * ICE_E);
+      s += -dw[3] * ICE_A * r - (w[3] * ICE_A * this.ik * q * Math.cos(u)) / r;
+    }
+    return s;
+  }
+
   private baseHeight(x: number): number {
     const m = (0.72 + 0.28 * Math.sin(this.modK * x + this.modP)) * this.grow(x);
-    return m * (this.a[0] * Math.sin(this.k[0] * x + this.p[0]) + this.a[1] * Math.sin(this.k[1] * x + this.p[1])) + this.a[2] * Math.sin(this.k[2] * x + this.p[2]) + this.kick(x);
+    return m * (this.a[0] * Math.sin(this.k[0] * x + this.p[0]) + this.a[1] * Math.sin(this.k[1] * x + this.p[1])) + this.a[2] * Math.sin(this.k[2] * x + this.p[2]) + this.kick(x) + this.shapeH(x);
   }
 
   private baseSlope(x: number): number {
@@ -231,7 +301,7 @@ export class Terrain {
     const dm = 0.28 * this.modK * Math.cos(this.modK * x + this.modP) * g + mod * this.growSlope(x);
     const base = this.a[0] * Math.sin(this.k[0] * x + this.p[0]) + this.a[1] * Math.sin(this.k[1] * x + this.p[1]);
     const dbase = this.a[0] * this.k[0] * Math.cos(this.k[0] * x + this.p[0]) + this.a[1] * this.k[1] * Math.cos(this.k[1] * x + this.p[1]);
-    return dm * base + m * dbase + this.a[2] * this.k[2] * Math.cos(this.k[2] * x + this.p[2]) + this.kickSlope(x);
+    return dm * base + m * dbase + this.a[2] * this.k[2] * Math.cos(this.k[2] * x + this.p[2]) + this.kickSlope(x) + this.shapeS(x);
   }
 
   private progress(c: Collapse): number {

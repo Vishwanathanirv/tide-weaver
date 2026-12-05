@@ -1,6 +1,6 @@
 # Wind-Weaver
 
-A hooded rider carves endless dunes. Hold to dive down a slope, let go to fly off the crest. Every dive, ring and apex plays a note, so every run composes its own score.
+A hooded rider crosses broken worlds on a glowing board. Hold to dive down a slope, let go to fly off the crest. Every dive, ring and apex plays a note, so every run composes its own score. Something follows by the sound of your board.
 
 A coralctrl game. Free, in the browser, no sign-up. Play: https://tide-weaver.vishwanathanirv.workers.dev/
 
@@ -21,37 +21,50 @@ A coralctrl game. Free, in the browser, no sign-up. Play: https://tide-weaver.vi
 - **Under the sand:** hold down a steep slope at speed and the board dives under. Collect buried gems, ride warm vents, let go to burst out skyward.
 - **Flow tiers:** ride without a rough landing to climb from Calm to Flowing, Radiant and Transcendent.
 - **Idle costs light:** about 3 seconds without a press and the light drains faster.
-- **Zen** has no light and no ending. **Journey** is the long ride. **Today's dune** is the same dune for everyone until midnight UTC.
+- **Zen** has no light and no ending. **Journey** is the long ride. **Today's ride** is the same dune for everyone until midnight UTC.
 
 The first two runs are quiet: just the controls on screen. Cards and asks begin on the third.
 
-## The desert
+## The Realms
 
-Five skies, one a minute, crossfading: **Amber Dusk**, **Blue Hour**, **Ember Night**, **Noon Gold** and **Dust Storm**. The dunes have a long windward slope and a steep lee, lit on the crest and shaded behind it.
+The ground changes character every 1.6 km and melts into the next, so no two stretches ride alike. Each realm has its own hills, palette, weather and skyline.
 
-- **The Dune Sea** (0 to 1 km), **The Mirage Flats** (1 to 2 km: split rings, collapsing crests) and **The Glass Storm** (2 km on: crystal spikes, stone gates that move on the beat).
-- **Sand vortices** throw you out faster than you went in. **Stone gates**, three in a row, bring a blessing. **Sky-rails** carry you across the air. **Storm updrafts** lift you above the clouds.
-- **Oases** at the end of every kilometre: calm, no traps, extra rings and gems.
-- **The storm wall** rises behind you at 3 km. Stay ahead of it and it falls away.
-- **The Worm** at 5 km and every 5: its ringed back is a ramp, with a ring of runes to thread.
-- **The eclipse** at 8 km: gravity eases and jumps become long leaps.
-- Ornithopters cross the far sky, and a squadron flies alongside a streak of perfect dives.
+- **The Tides:** long swells, spray and lighthouses.
+- **The Dunes:** a gentle climb and a steep lee, blowing sand, a Worm's ringed back.
+- **The Rain City:** terraced rooftops and ramps, neon on wet air, towers and masts.
+- **The Glass Reach:** sharp ridges of ice, snow, spires and bergs.
+
+Five skies cross every realm (Dusk, Night, Haze, Noon, Storm). Set-pieces ride on top: sand vortices, stone gates, sky-rails, storm updrafts, the storm wall at 3 km, the Worm at 5 km and every 5, the eclipse at 8 km. At the end of each kilometre an oasis: calm, no traps, extra rings and gems.
+
+## The Hunter
+
+From 1.2 km something tracks you by the vibration of your board. It follows a gap behind you. While you ride on the ground it speeds up to your pace and a little beyond; in the air it hears nothing and falls back; under the surface it loses you, and if you stay down long enough it passes over. Ride slow and it gains. If the gap closes, it has you.
+
+The edges darken as it nears, a heartbeat grows, and the desert whispers what to do. It is off in Zen and in your first three runs, and Settings can turn it off for a calm ride.
+
+## Looks
+
+- **The rider:** a hooded rider with goggles whose lens catches the light, a cloak and scarf that follow your speed, and a lantern at the hip that burns with your light. Three skins.
+- **The boards:** each of the six is its own shape (length, thickness, rocker) with a lit strip and a tail jet that grows with speed.
+- **Lenses:** Natural, Noir, Neon, Storybook and VHS, in Settings.
+- **Camera:** Chase, Close or Epic.
+- **Secrets:** a few things on the horizon should not be there. Some old habits still work on the title.
 
 ## The Voyage
 
-Eleven Cantos across the sand, each an old story retold where the game already has a matching moment. A Canto opens with a card (title, a line, its source), puts one ask in the top-left corner and pays a relic when you do it. Relics are kept for good and listed in the log (V, or the Voyage button), with the story behind each Canto once reached. A lantern marks where each Canto begins. After the Fourth a white bird follows you. The desert whispers a line the first time you burst out of the sand, ride a vortex, land a perfect dive and so on. Finish all eleven for 25 gems and a last line. Zen shows the cards but asks nothing. The end screen shows how far you got and the next relic to go for.
+Eleven Cantos across the realms, each an old story retold where the game already has a matching moment. A Canto opens with a card (title, a line, its source), puts one ask in the top-left corner and pays a relic when you do it. Relics are kept for good and listed in the log (V, or the Voyage button), with the story behind each Canto once reached. A lantern marks where each Canto begins. After the Fourth a white bird follows you. The desert whispers a line the first time you burst out of the sand, ride a vortex, land a perfect dive and so on. Finish all eleven for 25 gems and a last line. Zen shows the cards but asks nothing. The end screen shows how far you got and the next relic to go for.
 
 | Canto | From | Title | Story | Ask | Relic |
 | --- | --- | --- | --- | --- | --- |
-| I | 0 km | The Last Well | FitzGerald, Rubaiyat of Omar Khayyam | Land 2 perfect dives | Well Lamp |
-| II | 0.3 km | The Sand Vortex | after The Thousand and One Nights, the Fisherman and the Jinni | Ride a sand vortex | Vortex Glass |
-| III | 0.9 km | The Singing Sands | after Marco Polo, The Travels | Fly through 5 rings | Silent Bead |
-| IV | 1.5 km | The Thirty Birds | after Attar, The Conference of the Birds | Surge through 2 rings | Simurgh Quill |
+| I | 0 km | The Last Lamp | Tennyson, Ulysses | Land 2 perfect dives | Harbour Lamp |
+| II | 0.3 km | The Open Mouth | after Homer, Odyssey XII | Ride a whirlpool | Whirlpool Glass |
+| III | 0.9 km | The Singing Reef | after Homer, Odyssey XII | Fly through 5 rings | Wax Seal |
+| IV | 1.5 km | The White Bird | Coleridge, The Rime of the Ancient Mariner | Surge through 2 rings | Albatross Quill |
 | V | 2.1 km | The Buried King | Shelley, Ozymandias | Burst out of the sand twice | King's Coin |
 | VI | 2.7 km | The Storm Wall | after Herodotus, Histories III | Outrun the storm wall | Storm Veil |
-| VII | 4 km | The Bird of the Valley | after The Thousand and One Nights, Sinbad the Sailor | Ride a storm updraft | Roc Plume |
+| VII | 4 km | The Heart Machine | Lang, Metropolis | Ride a storm updraft | Heart Gear |
 | VIII | 5 km | The Barrow Worm | after Beowulf, the dragon of the barrow | Thread the rune ring | Worm Tooth |
-| IX | 6.4 km | The Centre of the Earth | after Verne, Journey to the Centre of the Earth | Burst out of the sand 3 times | Deep Lantern |
+| IX | 6.4 km | The Moving Element | Verne, Twenty Thousand Leagues Under the Sea | Burst out three times | Nautilus Shell |
 | X | 8 km | The Feather Robe | after The Tale of the Bamboo Cutter | Fly through the eclipse | Robe Thread |
 | XI | 10 km | The Sunless Sea | Coleridge, Kubla Khan | Reach 12 km | Sea-Glass |
 
@@ -113,7 +126,7 @@ Machine: a Windows developer laptop, Chrome driven by Playwright with software r
 | What | Result | How |
 | --- | --- | --- |
 | Tests | all passing, deterministic physics replayed exactly | `npm test` |
-| Frame pace, new build against the sea build | 29.0 ms against 30.7 ms average over 10 s, same machine, same run | production builds, `requestAnimationFrame` deltas |
+| Frame pace (before the realms and the Hunter), new build against the sea build | 29.0 ms against 30.7 ms average over 10 s, same machine, same run | production builds, `requestAnimationFrame` deltas |
 | Audio level | median -24 to -26 dBFS RMS, peaks between -3.6 and -2.6 dBFS, no clipping | analyser on the master mix, three skies, 12 s each |
 
 The software renderer runs well below a real graphics card's frame rate, so the figures are for comparison only.

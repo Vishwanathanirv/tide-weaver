@@ -43,6 +43,12 @@ export interface SaveData {
   flashes: boolean;
   /** Short vibration clicks on touch devices. */
   haptics: boolean;
+  /** How the picture is treated: natural, noir, neon, storybook or vhs. */
+  lens: string;
+  /** The camera: chase, close or epic. */
+  view: string;
+  /** The Hunter: a pursuer that tracks the board. Off for a calm ride. */
+  dread: boolean;
   /** Anonymous play stats (only sent when the build has a stats key). */
   playStats: boolean;
   /** Abyss gems in the bank, spent in the workshop. */
@@ -99,6 +105,9 @@ export function defaults(): SaveData {
     shake: 1,
     flashes: true,
     haptics: true,
+    lens: "natural",
+    view: "chase",
+    dread: true,
     playStats: true,
     bank: 0,
     owned: ["wake", "plain"],
@@ -183,6 +192,9 @@ export function sanitize(raw: unknown): SaveData {
     shake: Math.min(1, num(r.shake, d.shake)),
     flashes: r.flashes !== false,
     haptics: r.haptics !== false,
+    lens: typeof r.lens === "string" && ["natural", "noir", "neon", "storybook", "vhs"].includes(r.lens) ? r.lens : "natural",
+    view: typeof r.view === "string" && ["chase", "close", "epic"].includes(r.view) ? r.view : "chase",
+    dread: r.dread !== false,
     playStats: r.playStats !== false,
     bank: Math.floor(num(r.bank, 0)),
     owned,

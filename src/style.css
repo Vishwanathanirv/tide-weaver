@@ -1158,3 +1158,61 @@ kbd {
 .pills .more {
   min-width: 96px;
 }
+
+/* Dread: the edges close in as the Hunter does. */
+.dread {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 55%, rgba(0, 0, 0, 0) 38%, rgba(18, 0, 6, 0.82) 100%);
+  transition: opacity 0.25s linear;
+}
+
+/* Lenses: how the picture is treated. Natural leaves it alone. */
+[data-lens="noir"] #game {
+  filter: grayscale(1) contrast(1.2) brightness(0.96);
+}
+
+[data-lens="neon"] #game {
+  filter: saturate(1.7) contrast(1.12) brightness(1.04);
+}
+
+[data-lens="storybook"] #game {
+  filter: sepia(0.38) saturate(0.88) contrast(0.94) brightness(1.05);
+}
+
+[data-lens="vhs"] #game {
+  filter: contrast(1.1) saturate(1.25) drop-shadow(2px 0 0 rgba(255, 40, 80, 0.3)) drop-shadow(-2px 0 0 rgba(40, 220, 255, 0.3));
+}
+
+[data-lens="vhs"] #ui::after,
+[data-lens="noir"] #ui::after,
+[data-lens="storybook"] #ui::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.1) 0, rgba(0, 0, 0, 0.1) 1px, transparent 1px, transparent 3px);
+  opacity: 0;
+}
+
+[data-lens="vhs"] #ui::after {
+  opacity: 1;
+}
+
+[data-lens="noir"] #ui::after {
+  opacity: 0.5;
+  background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+[data-lens="storybook"] #ui::after {
+  opacity: 0.7;
+  background: radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(96, 60, 24, 0.3) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dread {
+    transition: none;
+  }
+}

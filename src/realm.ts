@@ -1,0 +1,83 @@
+/**
+ * The Realms: the world changes character every 1.6 km. Each realm has its own ground (the shape
+ * of the hills), its own palette, weather, landmarks and creatures. Everything here is a pure
+ * function of the distance, so runs replay exactly.
+ *
+ * The four realms cycle: the Tides (swells), the Dunes (a long climb and a steep lee), the Rain
+ * City (terraced rooftops and ramps) and the Glass Reach (sharp ridges of ice).
+ */
+
+export const REALM_LEN = 16000;
+/** Distance over which one realm melts into the next, centred on the boundary. */
+export const REALM_BLEND = 1600;
+
+export type Weather = "spray" | "sand" | "rain" | "snow";
+
+export interface RealmDef {
+  id: "tides" | "dunes" | "city" | "glass";
+  name: string;
+  weather: Weather;
+}
+
+export const REALMS: readonly RealmDef[] = [
+  { id: "tides", name: "The Tides", weather: "spray" },
+  { id: "dunes", name: "The Dunes", weather: "sand" },
+  { id: "city", name: "The Rain City", weather: "rain" },
+  { id: "glass", name: "The Glass Reach", weather: "snow" },
+];
+export const REALM_COUNT = REALMS.length;
+
+export interface RealmMix {
+  /** The realm you are in, the one it melts into, and how far along the melt is (0 to 1). */
+  a: number;
+  b: number;
+  k: number;
+}
+
+export const makeMix = (): RealmMix => ({ a: 0, b: 0, k: 0 });
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/** Which realms are mixed at x. Fills `out` and returns it. */
+export function realmAt(x: number, out: RealmMix = makeMix()): RealmMix {
+  const half = REALM_BLEND / 2;
+  const m = Math.round(Math.max(0, x) / REALM_LEN);
+  const d = x - m * REALM_LEN;
+  if (m >= 1 && Math.abs(d) < half) {
+    out.a = (m - 1) % REALM_COUNT;
+    out.b = m % REALM_COUNT;
+    out.k = smooth((d + half) / REALM_BLEND);
+    return out;
+  }
+  const r = Math.floor(Math.max(0, x) / REALM_LEN) % REALM_COUNT;
+  out.a = r;
+  out.b = r;
+  out.k = 0;
+  return out;
+}
+
+/** d(k)/dx of the melt at x, for exact slopes. */
+export function realmBlendSlope(x: number): number {
+  const half = REALM_BLEND / 2;
+  const m = Math.round(Math.max(0, x) / REALM_LEN);
+  const d = x - m * REALM_LEN;
+  if (m < 1 || Math.abs(d) >= half) return 0;
+  const t = (d + half) / REALM_BLEND;
+  return (6 * t * (1 - t)) / REALM_BLEND;
+}
+
+/** The weight of each realm at x (they sum to one) and, optionally, how each weight changes with x. */
+export function realmWeights(x: number, w: number[], dw?: number[]): void {
+  const mix = realmAt(x, SCRATCH);
+  for (let i = 0; i < REALM_COUNT; i++) w[i] = 0;
+  w[mix.a] += 1 - mix.k;
+  w[mix.b] += mix.k;
+  if (dw) {
+    for (let i = 0; i < REALM_COUNT; i++) dw[i] = 0;
+    const s = realmBlendSlope(x);
+    dw[mix.a] -= s;
+    dw[mix.b] += s;
+  }
+}
+
+const SCRATCH = makeMix();

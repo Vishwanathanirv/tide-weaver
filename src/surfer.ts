@@ -20,6 +20,8 @@ export interface Look {
   flex: number;
   /** Rider skin id. */
   skin: string;
+  /** Board id: each one is its own shape. */
+  board: string;
 }
 
 export class Surfer {
@@ -31,6 +33,51 @@ export class Surfer {
 
   reset(): void {
     this.ready = false;
+  }
+
+  /**
+   * The board: a real deck with an upturned nose and tail, a lit core strip, and a jet at the tail
+   * that burns with speed. Each board id has its own length, thickness and rocker.
+   */
+  private deck(ctx: CanvasRenderingContext2D, s: number, color: string, id: string, speed: number): void {
+    const shape: Record<string, [number, number, number, number]> = {
+      // length, thickness, nose lift, tail lift
+      wake: [19, 2.6, 3.2, 2.2],
+      anchor: [17, 3.6, 2.0, 1.4],
+      feather: [22, 1.9, 3.8, 3.0],
+      tempest: [20, 3.0, 3.4, 2.6],
+      cinder: [19, 2.8, 3.0, 2.0],
+      rime: [20, 2.2, 3.6, 2.8],
+    };
+    const [len, th, nose, tail] = shape[id] ?? shape.wake;
+    ctx.fillStyle = "#14101c";
+    ctx.beginPath();
+    ctx.moveTo(-len * s, -tail * s);
+    ctx.quadraticCurveTo(-(len - 4) * s, th * s * 0.5, -(len - 9) * s, th * s * 0.5);
+    ctx.lineTo((len - 9) * s, th * s * 0.5);
+    ctx.quadraticCurveTo((len - 3) * s, th * s * 0.4, len * s, -nose * s);
+    ctx.quadraticCurveTo((len - 2) * s, (-nose + 1.2) * s, (len - 8) * s, -th * s * 0.6);
+    ctx.lineTo(-(len - 8) * s, -th * s * 0.6);
+    ctx.quadraticCurveTo(-(len - 2) * s, (-tail + 1.1) * s, -len * s, -tail * s);
+    ctx.closePath();
+    ctx.fill();
+    // The lit core strip along the deck, and a bright nose tip.
+    ctx.fillStyle = `rgb(${color})`;
+    ctx.fillRect(-(len - 6) * s, -th * s * 0.3, (2 * len - 12) * s, th * s * 0.55);
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillRect(-(len - 9) * s, -th * s * 0.18, (2 * len - 18) * s, 0.7 * s);
+    ctx.beginPath();
+    ctx.arc((len - 0.8) * s, -nose * s, 1.2 * s, 0, Math.PI * 2);
+    ctx.fill();
+    // The tail jet: a small flame that grows with speed.
+    const jet = Math.min(1, speed / 1600);
+    ctx.globalCompositeOperation = "lighter";
+    const jg = ctx.createLinearGradient(-len * s, 0, -(len + 6 + 14 * jet) * s, 0);
+    jg.addColorStop(0, `rgba(${color},${0.35 + 0.5 * jet})`);
+    jg.addColorStop(1, `rgba(${color},0)`);
+    ctx.fillStyle = jg;
+    ctx.fillRect(-(len + 6 + 14 * jet) * s, -tail * s - 1.4 * s, (6 + 14 * jet) * s, 2.8 * s);
+    ctx.globalCompositeOperation = "source-over";
   }
 
   /** Steps the scarf in screen space so it follows the camera smoothly. */
@@ -108,12 +155,7 @@ export class Surfer {
     ctx.ellipse(0, 1 * s, 22 * s, 6 * s, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = `rgb(${color})`;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 17 * s, 2.6 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
-    ctx.fillRect(-12 * s, -0.8 * s, 24 * s, 1.4 * s);
+    this.deck(ctx, s, color, o.board, speed);
     // Surge charge: a shimmer runs down the board when it is ready, and the board burns while it lasts.
     if (o.surgeOn > 0) {
       ctx.globalCompositeOperation = "lighter";
@@ -227,6 +269,44 @@ export class Surfer {
     ctx.lineTo((hcx - 3.4) * s, (hcy + 3.6) * s);
     ctx.closePath();
     ctx.fill();
+    // Goggles: a dark lens across the face with a glint that slides with speed, and a strap.
+    ctx.fillStyle = "#1b1424";
+    ctx.beginPath();
+    ctx.ellipse((hcx + 2.6) * s, (hcy + 0.4) * s, 2.5 * s, 1.7 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(${color},0.9)`;
+    ctx.beginPath();
+    ctx.ellipse((hcx + 2.9) * s, (hcy + 0.4) * s, 1.5 * s, 0.9 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.95)";
+    ctx.fillRect((hcx + 1.4 + ((now * 0.7) % 1) * 2.6) * s, (hcy - 0.2) * s, 0.7 * s, 1.1 * s);
+    ctx.strokeStyle = "#0c0a14";
+    ctx.lineWidth = 1 * s;
+    ctx.beginPath();
+    ctx.moveTo((hcx + 0.2) * s, (hcy + 0.2) * s);
+    ctx.lineTo((hcx - 4.6) * s, (hcy + 0.6) * s);
+    ctx.stroke();
+    // The lantern at the hip burns with the rider's light, and flickers.
+    {
+      const lx2 = (hx - 4.6) * s;
+      const ly2 = (hip + 2.4) * s + flutter * 0.1;
+      const flick = 0.78 + 0.22 * Math.sin(now * 11 + speed * 0.004);
+      ctx.strokeStyle = "#0c0a14";
+      ctx.lineWidth = 0.9 * s;
+      ctx.beginPath();
+      ctx.moveTo(hx * s, (hip - 0.4) * s);
+      ctx.lineTo(lx2, ly2 - 1.6 * s);
+      ctx.stroke();
+      ctx.fillStyle = "#0c0a14";
+      ctx.fillRect(lx2 - 1.3 * s, ly2 - 1.8 * s, 2.6 * s, 3.4 * s);
+      ctx.globalCompositeOperation = "lighter";
+      const lg = ctx.createRadialGradient(lx2, ly2, 0, lx2, ly2, 7 * s);
+      lg.addColorStop(0, `rgba(255,214,140,${(0.25 + 0.7 * light) * flick})`);
+      lg.addColorStop(1, "rgba(255,170,90,0)");
+      ctx.fillStyle = lg;
+      ctx.fillRect(lx2 - 7 * s, ly2 - 7 * s, 14 * s, 14 * s);
+      ctx.globalCompositeOperation = "source-over";
+    }
     // Skins: accessories over the hood.
     if (sk === "ronin") {
       ctx.fillStyle = "#d6b25e";

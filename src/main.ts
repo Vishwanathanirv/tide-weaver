@@ -6,7 +6,7 @@ import { Renderer, STYLES, STYLE_COUNT } from "./render";
 import { hashString, utcDay } from "./rng";
 import { makeRun, makeRunEvents, updateRun, TIERS, type Mode, type Run } from "./rules";
 import { AURAS, exportCode, importCode, Vault, type Aura, type KV, type SaveData, type Stats } from "./save";
-import { Terrain, ZONES, BIOMES, LEV_EVERY, biomeAt, lagoonAt } from "./terrain";
+import { Terrain, ZONES, LEV_EVERY, biomeAt, lagoonAt } from "./terrain";
 import { ECLIPSE_FROM, ECLIPSE_TO, eclipseK, lagoonFog, stormK } from "./events";
 import { TIDE_AT, tideState, tideX } from "./tide";
 import { Pulse } from "./pulse";
@@ -21,6 +21,8 @@ import { setStats, statsConfigured, track } from "./telemetry";
 import { gameplay, rewarded, rewardedAvailable } from "./ads";
 import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
+import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
+import { REALMS, realmAt, makeMix } from "./realm";
 import { CANTOS, EPILOGUE, HOME_AT, MOON_AT, RELIC_GEMS, VOYAGE_GEMS, ROMAN, WHISPERS, cantoAt, nextRelic, progress, voyageDone, type Canto, type SagaEvent } from "./saga";
 
 const CYCLE = 60;
@@ -65,17 +67,18 @@ const ACHIEVEMENTS: { id: string; name: string; need: string; test: (c: Ctx) => 
   { id: "sky", name: "Touch the sky", need: "Climb 2,000 high", test: (c) => c.s.maxAlt >= 2000 },
   { id: "flow50k", name: "Deep flow", need: "50,000 flow in one run", test: (c) => c.run.score >= 50000 },
   { id: "skies", name: "Five skies", need: "See all five skies in one run", test: (c) => c.clock >= CYCLE * (STYLE_COUNT - 1) + BLEND },
-  { id: "daily", name: "Same dune as everyone", need: "Ride today's dune for a minute", test: (c) => c.run.mode === "daily" && c.run.time >= 60 },
+  { id: "daily", name: "Same ride as everyone", need: "Ride today's ride for a minute", test: (c) => c.run.mode === "daily" && c.run.time >= 60 },
   { id: "zen", name: "Still sand", need: "Ten minutes in Zen", test: (c) => c.run.mode === "zen" && c.run.time >= 600 },
   { id: "surge", name: "Burst", need: "Use a Surge", test: () => save.stats.surges > 0 },
   { id: "observatory", name: "Starlight Observatory", need: "Found above the storm", test: () => false, secret: true },
   { id: "rail", name: "Rail rider", need: "Grind a sky-rail", test: () => counters.rail > 0 },
   { id: "bless", name: "Blessed", need: "Thread three stone gates in a row", test: () => counters.bless > 0 },
-  { id: "whirl", name: "Cannonball", need: "Ride a sand vortex", test: () => counters.whirl > 0 },
+  { id: "whirl", name: "Cannonball", need: "Ride a vortex", test: () => counters.whirl > 0 },
   { id: "storm", name: "Above the storm", need: "Ride a storm updraft", test: () => counters.storm > 0 },
   { id: "moon", name: "Moon leap", need: "Fly through the eclipse at 8 km", test: (c) => c.s.x >= ECLIPSE_FROM && c.s.x <= ECLIPSE_TO },
   { id: "leviathan", name: "Through the runes", need: "Thread the Worm's rune ring", test: () => false },
   { id: "wave", name: "Outran the storm", need: "Escape the storm wall at 3 km", test: () => false },
+  { id: "konami", name: "Old habits", need: "", test: () => false, secret: true },
   { id: "voyage", name: "The crossing is done", need: "Earn all eleven relics of the Voyage", test: () => voyageDone(save.saga) },
 ];
 
@@ -125,6 +128,7 @@ const ICON = {
 };
 
 ui.innerHTML = `
+  <div class="dread" id="dread"></div>
   <header class="hud">
     <div class="mark">Wind-Weaver</div>
     <div class="flow"><span id="flow">0</span><span class="unit">flow</span></div>
@@ -139,7 +143,7 @@ ui.innerHTML = `
   <nav class="controls" aria-label="Game">
     <button id="b-sound" aria-label="Sound" data-tip="Sound · M">${icon(save.muted ? ICON.mute : ICON.sound)}</button>
     <button id="b-aura" aria-label="Auras and milestones" data-tip="Auras">${icon(ICON.aura)}</button>
-    <button id="b-daily" aria-label="Today's dune" data-tip="Today's dune">${icon(ICON.sun)}</button>
+    <button id="b-daily" aria-label="Today's ride" data-tip="Today's ride">${icon(ICON.sun)}</button>
     <button id="b-help" aria-label="How to play" data-tip="How to play · H">${icon(ICON.help)}</button>
     <button id="b-pause" aria-label="Pause" data-tip="Pause · P">${icon(ICON.pause)}</button>
   </nav>
@@ -155,7 +159,7 @@ ui.innerHTML = `
   <nav class="pills" id="pills" aria-label="Start">
     <button data-pill="more" id="morepill" class="more">More</button>
     <button data-pill="journey">Journey</button>
-    <button data-pill="daily">Today's dune</button>
+    <button data-pill="daily">Today's ride</button>
     <button data-pill="zen">Zen</button>
     <button data-pill="goals">Goals</button>
     <button data-pill="voyage" id="voyagepill" hidden>Voyage</button>
@@ -188,6 +192,7 @@ const cantoEl = $("canto");
 const whisperEl = $("whisper");
 const voyageEl = $("voyage");
 const legendEl = $("legend");
+const dreadEl = $("dread");
 const coarse = matchMedia("(pointer: coarse)").matches;
 let surgeShown = false;
 let surgeReadyShown = false;
@@ -373,6 +378,7 @@ function newRun(retry = false): void {
   run = makeRun(mode, tip !== -1, drainOf(save.up.vessel));
   counters = emptyCounters();
   resetSaga();
+  resetHunt();
   rec.reset();
   // A run can only be replayed if its hazards were the same from the first press to the last.
   recValid = tip === -1;
@@ -605,7 +611,7 @@ function openVoyage(): void {
   openPanel(`
     <h2 id="panel-title">The Voyage · ${have} of ${CANTOS.length} relics</h2>
     <ul class="codex">${rows}</ul>
-    ${voyageDone(save.saga) ? `<p class="small">${EPILOGUE}</p>` : `<p class="small">Each Canto sits on a stretch of the desert. Reach it, do what it asks, keep the relic.</p>`}
+    ${voyageDone(save.saga) ? `<p class="small">${EPILOGUE}</p>` : `<p class="small">Each Canto sits on a stretch of the world. Reach it, do what it asks, keep the relic.</p>`}
     <div class="row"><button class="primary" data-act="back" data-autofocus>Back</button></div>
   `);
 }
@@ -623,6 +629,70 @@ function syncLegend(): void {
   if (want !== legendShown) {
     legendShown = want;
     legendEl.hidden = !want;
+  }
+}
+
+// ---------------------------------------------------------------- lens and view
+
+const LENSES = ["natural", "noir", "neon", "storybook", "vhs"] as const;
+const VIEWS: Record<string, number> = { chase: 1, close: 1.3, epic: 0.72 };
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+
+function applyLooks(): void {
+  document.body.dataset.lens = save.lens;
+  renderer.setView(VIEWS[save.view] ?? 1);
+}
+applyLooks();
+
+// ---------------------------------------------------------------- the hunter
+
+const hunter = makeHunter();
+const hudMix = makeMix();
+let heartAt = 0;
+let lastHuntState = "away";
+let lastRealm = -1;
+
+function resetHunt(): void {
+  const fresh = makeHunter();
+  Object.assign(hunter, fresh);
+  lastHuntState = "away";
+  lastRealm = -1;
+  dreadEl.style.opacity = "0";
+  if (import.meta.env.DEV && params.get("hunt")) hunter.nextAt = 0;
+}
+
+const huntOn = (): boolean => (save.dread || mode === "daily") && mode !== "zen" && hazardsOn() && !quiet() && !run.ended && !over;
+
+function huntStep(dt: number): void {
+  if (!huntOn()) {
+    if (hunter.active && (mode === "zen" || over)) hunter.active = false;
+    return;
+  }
+  const ev2 = hunterStep(hunter, dt, { x: spirit.x, speed: currentSpeed(spirit), grounded: spirit.grounded, under: spirit.under });
+  if (ev2 === "caught") {
+    run.light = 0;
+    run.ended = true;
+    run.cause = "The Hunter found you. Stay in the air, or go under the surface and wait.";
+    rev.ended = true;
+  } else if (ev2 === "passed") whisper("It passed over you.", 4200);
+  else if (ev2 === "escaped") whisper("It lost your trail.", 4200);
+  const st = stateOf(hunter);
+  if (st !== lastHuntState) {
+    if (st === "stalk") whisper("Something is listening.", 3600);
+    else if (st === "chase") whisper("It heard you. Fly. Do not ride.", 3600);
+    else if (st === "near") whisper("Go under.", 3000);
+    lastHuntState = st;
+  }
+}
+
+/** Per frame: the vignette, the heartbeat, the low rumble. */
+function syncDread(nowSec: number): void {
+  const t = hunter.active && !paused && !over ? threat(hunter) : 0;
+  dreadEl.style.opacity = t > 0.01 ? String(Math.min(save.reducedMotion ? 0.5 : 1, t * 1.05)) : "0";
+  if (t > 0.12 && nowSec >= heartAt) {
+    score.heartbeat(0.2 + 0.5 * t);
+    buzz(t > 0.6 ? [18, 40, 18] : 12);
+    heartAt = nowSec + 1.3 - 0.85 * t;
   }
 }
 
@@ -851,9 +921,24 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("gesturechange", (e) => e.preventDefault());
 canvas.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
 
+const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "KeyB", "KeyA"];
+let konamiAt = 0;
+
 window.addEventListener("keydown", (e) => {
   const el = e.target as HTMLElement;
   if (el.closest("input, textarea")) return;
+  // Up up down down left right left right B A, on the title: a small gift and a secret.
+  if (!started && !e.repeat) {
+    konamiAt = e.code === KONAMI[konamiAt] ? konamiAt + 1 : e.code === KONAMI[0] ? 1 : 0;
+    if (konamiAt === KONAMI.length) {
+      konamiAt = 0;
+      if (!save.achievements.includes("konami")) {
+        save.bank += 30;
+        award("konami");
+        toast("Old habits · +30 gems");
+      } else toast("You already know.");
+    }
+  }
   // Game over: Space or Enter rides again straight away.
   if (over && !scrim.hidden && (e.code === "Space" || e.code === "Enter")) {
     e.preventDefault();
@@ -930,7 +1015,7 @@ const endsStrip = (): string => {
   return save.ends.map((n) => SONG[Math.min(7, Math.ceil((n / m) * 7))]).join("");
 };
 const songStrip = () => score.song.map((d) => SONG[Math.min(7, Math.floor((d / 15) * 8))]).join("") || "▁";
-const modeName = () => (mode === "daily" ? `Today's dune · ${today}` : mode === "zen" ? `Zen · dune ${seedLabel}` : `Journey · dune ${seedLabel}`);
+const modeName = () => (mode === "daily" ? `Today's ride · ${today}` : mode === "zen" ? `Zen · ride ${seedLabel}` : `Journey · ride ${seedLabel}`);
 
 function baseUrl(): string {
   const u = new URL(location.href);
@@ -1055,7 +1140,7 @@ function openPause(): void {
       ${voyageKnown() ? `<button data-act="voyage">Voyage · ${save.saga.relics.length}/${CANTOS.length}</button>` : ""}
       <button data-act="workshop">Workshop · ${save.bank} gems</button>
     </div>
-    <p class="small">${mode === "zen" ? "Zen: no light to keep, the dunes go on forever." : "Perfect dives and rings refill your light. Keep it burning."}</p>
+    <p class="small">${mode === "zen" ? "Zen: no light to keep, the road goes on forever." : "Perfect dives and rings refill your light. Keep it burning."}</p>
   `);
 }
 
@@ -1083,7 +1168,7 @@ function openAuras(): void {
   `);
 }
 
-const gemsLine = () => `<p class="small">${fmt(save.bank)} gems. Gems come from under the sand, from goals and from ranking up.</p>`;
+const gemsLine = () => `<p class="small">${fmt(save.bank)} gems. Gems come from below the surface, from goals and from ranking up.</p>`;
 
 function openGoals(): void {
   const items = save.quests
@@ -1152,9 +1237,12 @@ function openSettings(): void {
       <button data-act="motion" aria-pressed="${save.reducedMotion}">Calm motion ${save.reducedMotion ? "on" : "off"}</button>
       ${statsConfigured() ? `<button data-act="stats" aria-pressed="${save.playStats}">Play stats ${save.playStats ? "on" : "off"}</button>` : ""}
       <button data-act="haptics" aria-pressed="${save.haptics}">Haptics ${save.haptics ? "on" : "off"}</button>
+      <button data-act="dread" aria-pressed="${save.dread}">The Hunter ${save.dread ? "on" : "off"}</button>
       <button data-act="flashes" aria-pressed="${save.flashes}">Flashes ${save.flashes ? "on" : "off"}</button>
       <button data-act="particles" aria-pressed="${save.lightParticles}">Particles ${save.lightParticles ? "light" : "full"}</button>
       <button data-act="sky">Sky: ${save.sky < 0 ? "changing" : STYLES[save.sky]}</button>
+      <button data-act="lens">Lens: ${cap(save.lens)}</button>
+      <button data-act="view">Camera: ${cap(save.view)}</button>
       <button data-act="tips">Show tips again</button>
     </div>
     <h3>Where your runs end</h3>
@@ -1220,7 +1308,7 @@ function openGameOver(): void {
   const isNew = recordBest();
   endShownAt = performance.now();
   openPanel(`
-    <h2 id="panel-title">${mode === "daily" ? `Today's dune · ${today}` : "Your light faded"}</h2>
+    <h2 id="panel-title">${mode === "daily" ? `Today's ride · ${today}` : "Your light faded"}</h2>
     <p class="cause">${run.cause}</p>
     ${voyageLine()}
     <div class="final"><b>${fmt(run.score)}</b><span>flow${isNew ? ` · <strong class="new">new best</strong>` : ` · best ${fmt(Math.max(prevBest, run.score))}`}</span></div>
@@ -1234,7 +1322,7 @@ function openGameOver(): void {
       <button data-act="postcard">Postcard</button>
     </div>
     <div class="row">
-      ${mode === "daily" ? `<button data-act="journey">Journey mode</button>` : `<button data-act="daily">Today's dune</button>`}
+      ${mode === "daily" ? `<button data-act="journey">Journey mode</button>` : `<button data-act="daily">Today's ride</button>`}
       <button data-act="zen">Zen mode</button>
       <button data-act="goals">Goals</button>
       ${voyageKnown() ? `<button data-act="voyage">Voyage</button>` : ""}
@@ -1268,6 +1356,12 @@ function secondWind(viaAd = false): void {
   recValid = false;
   idle = 0;
   spirit.speed = Math.max(spirit.speed, 600);
+  // The Hunter loses the trail, so the run does not end again on the first frame.
+  hunter.active = false;
+  hunter.gap = GAP_MAX;
+  hunter.hidden = 0;
+  hunter.nextAt = spirit.x + REST;
+  lastHuntState = "away";
   renderer.fx.burst(spirit.x, spirit.y, 40, 520, [255, 226, 140], 0, 1);
   renderer.callout("second wind", "clean", spirit.x, spirit.y + 60, true);
   resume();
@@ -1286,7 +1380,7 @@ function switchMode(m: Mode): void {
   if (m !== "daily") seedLabel = Math.random().toString(36).slice(2, 8);
   newRun();
   resume();
-  toast(m === "zen" ? "Zen: endless, no light to keep" : m === "daily" ? "Today's dune: the same for everyone" : "Journey: keep your light burning");
+  toast(m === "zen" ? "Zen: endless, no light to keep" : m === "daily" ? "Today's ride: the same for everyone" : "Journey: keep your light burning");
 }
 
 panel.addEventListener("click", async (e) => {
@@ -1405,6 +1499,18 @@ panel.addEventListener("click", async (e) => {
       persist();
       openSettings();
       break;
+    case "lens":
+      save.lens = LENSES[(LENSES.indexOf(save.lens as (typeof LENSES)[number]) + 1) % LENSES.length];
+      applyLooks();
+      persist();
+      openSettings();
+      break;
+    case "view":
+      save.view = save.view === "chase" ? "close" : save.view === "close" ? "epic" : "chase";
+      applyLooks();
+      persist();
+      openSettings();
+      break;
     case "sky":
       save.sky = save.sky >= STYLE_COUNT - 1 ? -1 : save.sky + 1;
       persist();
@@ -1413,6 +1519,11 @@ panel.addEventListener("click", async (e) => {
     case "stats":
       save.playStats = !save.playStats;
       setStats(save.playStats);
+      persist();
+      openSettings();
+      break;
+    case "dread":
+      save.dread = !save.dread;
       persist();
       openSettings();
       break;
@@ -1728,6 +1839,7 @@ function tick(dt: number): void {
   updateRun(run, spirit, ev, dx, dt, rev);
   tideStep();
   sagaStep();
+  huntStep(dt);
   clock += dt;
   renderer.pushTrail(spirit.x, spirit.y);
   save.stats.distance += dx;
@@ -1962,9 +2074,13 @@ function tick(dt: number): void {
     renderer.showBanner("A storm gathers");
   }
   const biome = biomeAt(spirit.x);
-  if (biome !== lastBiome) {
-    lastBiome = biome;
-    renderer.showBanner(BIOMES[biome]);
+  if (biome !== lastBiome) lastBiome = biome;
+  // Crossing into a realm names it.
+  realmAt(spirit.x, hudMix);
+  const realmNow = hudMix.k > 0.5 ? hudMix.b : hudMix.a;
+  if (realmNow !== lastRealm) {
+    if (lastRealm >= 0 && started) renderer.showBanner(REALMS[realmNow].name);
+    lastRealm = realmNow;
   }
   if (ev.crash && hazardsOn() && respawn < 0 && !rev.ended) {
     pitchChain = 0;
@@ -2203,7 +2319,7 @@ function frame(now: number): void {
   harmony.update({ speed: Math.min(1, speed / 1800), mult: run.mult, strato: Math.min(1, Math.max(0, gAlt - 2200) / 900), air: spirit.under ? 0 : Math.min(1, Math.max(0, gAlt) / 2200), depth: spirit.under ? Math.min(1, Math.max(0, -gAlt) / 420) : 0, live: started && !paused && !over });
   score.setStrato(spirit.under ? 0 : Math.min(1, Math.max(0, gAlt - 2200) / 900));
   const tideGap = tideStart >= 0 && !tideDone ? spirit.x - tideX(spirit.frames - tideStart, tideBase) : Infinity;
-  score.setRumble(Number.isFinite(tideGap) && !paused && !over ? Math.min(1, Math.max(0, 1 - tideGap / 3000)) : 0);
+  score.setRumble(Math.max(Number.isFinite(tideGap) && !paused && !over ? Math.min(1, Math.max(0, 1 - tideGap / 3000)) : 0, hunter.active && !paused && !over ? 0.8 * threat(hunter) : 0));
   score.setGrind(!!spirit.rail && !paused && !over, speed / 2600);
   if (started && titleOn) titleOn = false;
   introK += ((titleOn && !started ? 1 : 0) - introK) * (1 - Math.exp(-dt * (titleOn && !started ? 4 : 2.4)));
@@ -2294,6 +2410,7 @@ function frame(now: number): void {
     ghost: replay && ghostFade > 0 ? ghostView : null,
     rival: rival && started && !over ? rivalView : null,
     skin: save.skin,
+    board: runBoard,
     title: titleOn && !started,
     intro: introK,
     tide: tideStart >= 0 && tideA > 0.01 ? tideView : null,
@@ -2302,6 +2419,7 @@ function frame(now: number): void {
     fog: lagoonFog(spirit.x),
     ribbon: started && !paused && !over && lowPulse.locked,
     bird: birdA,
+    hunter: hunter.active && hunter.gap < GAP_MAX ? hunter : null,
   });
   if (clips.active) drawClip();
   if (hudFrame++ % 6 === 0) {
@@ -2329,7 +2447,8 @@ function frame(now: number): void {
   const showClip = clips.active && performance.now() < clipUntil;
   if (clipBtn.hidden === showClip) clipBtn.hidden = !showClip;
   tripFill.style.transform = `scaleX(${Math.min(1, spirit.distance / 30000)})`;
-  const bn = BIOMES[biomeAt(spirit.x)];
+  realmAt(spirit.x, hudMix);
+  const bn = REALMS[hudMix.k > 0.5 ? hudMix.b : hudMix.a].name;
   if (tripName.textContent !== bn) tripName.textContent = bn;
   const ct = chain.length ? chainText() : "";
   if (chainEl.textContent !== ct) chainEl.textContent = ct;
@@ -2361,6 +2480,7 @@ function frame(now: number): void {
   if (hintEl.textContent !== tipText) hintEl.textContent = tipText;
   hintEl.hidden = !tipText || paused;
   syncLegend();
+  syncDread(now / 1000);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
