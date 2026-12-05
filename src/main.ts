@@ -239,6 +239,9 @@ let wasStorm = false;
 let slowT = 0;
 /** Seconds left of droplets streaming off the scarf after a breach. */
 let dropletT = 0;
+/** A short column of water that rises behind the spirit after a breach. */
+let spoutT = 0;
+let spoutX = 0;
 let boardFx: "ember" | "frost" | undefined;
 let levShown = 0;
 let inEclipse = false;
@@ -306,7 +309,9 @@ weights[0] = 1;
 let tip = save.tutorialDone || (import.meta.env.DEV && params.get("notips")) ? -1 : 0;
 let tipHold = 0;
 let tipTimer = 0;
-const TIPS = ["Hold on a downhill to dive", "Let go at the bottom to fly", "Land along a downhill for a Perfect", "Perfect dives and rings refill your light", "Hold in the air to backflip · let go to land flat"];
+const KEY_HOLD = coarse ? "Hold" : "Hold Space";
+const KEY_LET = coarse ? "Let go" : "Release Space";
+const TIPS = [`${KEY_HOLD} on a downhill to dive`, `${KEY_LET} at the bottom to fly`, "Land along a downhill for a Perfect", "Perfect dives and rings refill your light", `${KEY_HOLD} in the air to backflip · ${KEY_LET.toLowerCase()} to land flat`];
 let surgeHinted = false;
 const hazardsOn = () => mode !== "zen" && tip === -1 && ending < 0;
 
@@ -372,6 +377,7 @@ function newRun(retry = false): void {
   wasStorm = false;
   slowT = 0;
   dropletT = 0;
+  spoutT = 0;
   levShown = 0;
   inEclipse = false;
   stormShown = false;
@@ -926,7 +932,7 @@ function openWorkshop(): void {
 
 function openHowTo(): void {
   track("tutorial_open", { runs: save.stats.runs });
-  openPanel(howToHtml());
+  openPanel(howToHtml(coarse));
 }
 
 function openSettings(): void {
@@ -957,7 +963,7 @@ function openSettings(): void {
       <button data-act="export">Copy my save code</button>
       <button data-act="import">Load pasted code</button>
     </div>
-    <p class="small">Hold Space or touch to dive · Shift, right-click or a second finger to surge · P pause · M sound · R hide the interface for clean recordings</p>
+    <p class="small">Hold Space or touch to dive · Right Arrow, Shift, right-click or a second finger to surge · P pause · M sound · R hide the interface for clean recordings</p>
     <div class="row"><button class="primary" data-act="back" data-autofocus>Back</button></div>
   `);
   const music = panel.querySelector<HTMLInputElement>("#vol-music")!;
@@ -1613,6 +1619,11 @@ function tick(dt: number): void {
     }
   }
   if (spirit.grounded && sp > 500 && spirit.frames % 4 === 0) renderer.foam(spirit.x, 8 + sp / 130);
+  if (spoutT > 0) {
+    spoutT -= dt;
+    const k = Math.max(0, spoutT / 0.55);
+    for (let i = 0; i < 3; i++) renderer.fx.spawn(spoutX + (Math.random() - 0.5) * 46 * k, terrain.height(spoutX) + 4, (Math.random() - 0.5) * 90, 260 + Math.random() * 520 * k, 0.9, 1.6, [215, 240, 255], 0);
+  }
   if (dropletT > 0) {
     dropletT -= dt;
     if (spirit.frames % 2 === 0) renderer.fx.spawn(spirit.x - 16, spirit.y + 8, -sp * 0.2 + Math.random() * 80, 40 + Math.random() * 110, 0.7, 1.5, [215, 240, 255], 0);
@@ -1690,10 +1701,10 @@ function tick(dt: number): void {
     buzz([15, 30, 25]);
     score.note(11, 1, 0.9);
     score.note(14, 1, 0.7, 1);
-    renderer.fx.burst(spirit.x, ground, 40, 520, [200, 240, 255], 0, 1);
-    renderer.swing(-0.04);
-    renderer.pulse(spirit.x, ground, 1);
-    renderer.punchIn(0.06);
+    renderer.fx.burst(spirit.x, ground, 26, 300, [200, 240, 255], 0, 1);
+    renderer.pulse(spirit.x, ground, 0.8);
+    spoutT = 0.55;
+    spoutX = spirit.x;
   }
   if (ev.landing === "perfect" || ev.landing === "good") {
     if (chain.length) {
@@ -1796,9 +1807,9 @@ function tick(dt: number): void {
     renderer.fx.spawn(spirit.x, ground + 6, -spirit.speed * 0.22 + Math.random() * 90, 70 + Math.random() * 190, 0.55, 1.6, [215, 240, 255], 0);
   }
   if (spirit.surge > 0) renderer.fx.burst(spirit.x, spirit.y, 2, 280, [190, 230, 255], 0, 0.5);
-  if (!surgeHinted && tip === -1 && !spirit.grounded && alt > 240 && run.time > 15 && save.stats.surges === 0) {
+  if (!surgeHinted && tip === -1 && !spirit.grounded && alt > 240 && run.time > 8 && save.stats.surges === 0) {
     surgeHinted = true;
-    toast("Surge: Shift, right-click or a second finger");
+    toast(coarse ? "Surge: swipe up, double-tap or add a second finger" : "Surge: Right Arrow, Shift or right-click");
   }
   if (!obsSeen && alt > OBS_ALT && weights[4] > 0.6 && !spirit.under) revealObservatory();
   if (alt > save.stats.maxAltitude) {
@@ -2121,7 +2132,7 @@ function frame(now: number): void {
     lightEl.setAttribute("aria-valuenow", String(Math.round(run.light * 100)));
   }
   const nudge = started && idle > 5 && save.stats.runs < 8 && !over && ending < 0;
-  const tipText = !started ? (titleOn ? "" : "Hold anywhere to dive · let go to fly") : tip >= 0 && tip < TIPS.length ? TIPS[tip] : nudge ? "Hold to dive down the next slope" : "";
+  const tipText = !started ? (titleOn ? "" : coarse ? "Hold anywhere to dive · let go to fly" : "Hold Space to dive · release to fly · Right Arrow to Surge") : tip >= 0 && tip < TIPS.length ? TIPS[tip] : nudge ? `${KEY_HOLD} to dive down the next slope` : "";
   hintEl.classList.toggle("start", !started);
   if (hintEl.textContent !== tipText) hintEl.textContent = tipText;
   hintEl.hidden = !tipText || paused;

@@ -184,10 +184,10 @@ function underwater(s: Spirit, t: Terrain, holding: boolean, dt: number, ev: Ste
   s.angle = Math.atan2(s.vy, s.vx);
   if (s.y >= surface) {
     if (s.vy > 0) {
-      // Breach: the abyss throws you skyward.
+      // Breach: the abyss lifts you out in a long arc, not a bounce.
       s.under = false;
       s.grounded = false;
-      s.vy = s.vy * 1.35 + 380;
+      s.vy = s.vy * 1.12 + 260;
       s.y = surface + 1;
       s.airTime = 0;
       s.airRot = 0;

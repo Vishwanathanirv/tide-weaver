@@ -8,10 +8,19 @@ export const HOWTO_ROWS: readonly (readonly [string, string])[] = [
   ["Rings and gems", "refill your light"],
 ];
 
+export const HOWTO_ROWS_KEYS: readonly (readonly [string, string])[] = [
+  ["Hold Space", "dive down a slope"],
+  ["Release Space at the bottom", "fly off the next crest"],
+  ["Land along the slope", "a Perfect, and a faster ride"],
+  ["Hold Space in the air", "backflip, release to land flat"],
+  ["Right Arrow, Shift or right-click", "Surge: a burst and a ring magnet"],
+  ["Rings and gems", "refill your light"],
+];
+
 const WAVE = "M0 40 Q55 -10 110 40 T220 40 T330 40";
 
-export function howToHtml(): string {
-  const rows = HOWTO_ROWS.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("");
+export function howToHtml(touch = true): string {
+  const rows = (touch ? HOWTO_ROWS : HOWTO_ROWS_KEYS).map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("");
   const fade = (kt: string, v: string) => `<animate attributeName="opacity" values="${v}" keyTimes="${kt}" dur="6s" repeatCount="indefinite"/>`;
   return `
     <h2 id="panel-title">How to play</h2>
