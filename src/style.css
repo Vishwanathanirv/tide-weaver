@@ -1186,6 +1186,11 @@ kbd {
   filter: contrast(1.1) saturate(1.25) drop-shadow(2px 0 0 rgba(255, 40, 80, 0.3)) drop-shadow(-2px 0 0 rgba(40, 220, 255, 0.3));
 }
 
+[data-lens="pixel"] #game {
+  image-rendering: pixelated;
+  filter: contrast(1.12) saturate(1.2);
+}
+
 [data-lens="vhs"] #ui::after,
 [data-lens="noir"] #ui::after,
 [data-lens="storybook"] #ui::after {

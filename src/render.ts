@@ -281,6 +281,9 @@ export interface FrameState {
   bird: number;
   /** The Hunter behind you: how far back, or null when there is none in sight. */
   hunter: { gap: number } | null;
+  /** Boost orbs near the rider, and seconds of Echo left. */
+  orbs: { x: number; y: number; kind: string; a: number }[];
+  echo: number;
 }
 
 const TRAIL_MAX = 120;
@@ -754,6 +757,7 @@ export class Renderer {
     this.fogLayer(f, px, py);
     this.bloomLayer(f);
     this.hunterLayer(f);
+    this.orbLayer(f);
     if (f.bird > 0.02) albatross(this.view, px, py, f.time, f.bird);
     life(this.view, f.terrain, f.time, wt[MOON] + wt[AUR] * 0.9 + wt[TW] * 0.35);
     perched(this.view, f.terrain, this.perch, px, f.time, mixPal(wt, (p) => p.skyBot, this.tmp));
@@ -1664,6 +1668,54 @@ export class Renderer {
    * The Hunter, in the form of the realm you are in: a fin cutting through the swell, a ringed maw in
    * the dunes, a searchlight drone over the city, a pale wolf in the ice. Bigger the closer it is.
    */
+  private orbLayer(f: FrameState): void {
+    const { ctx } = this;
+    const RGB: Record<string, string> = { gale: "255,214,120", veil: "170,150,255", echo: "120,235,220" };
+    for (const o of f.orbs) {
+      const x = this.sx(o.x);
+      if (x < -80 || x > this.w + 80) continue;
+      const y = this.sy(o.y) + Math.sin(f.time * 1.6 + o.x * 0.01) * 8 * this.scale;
+      const r = 26 * this.scale;
+      const c = RGB[o.kind] ?? "255,255,255";
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.6);
+      g.addColorStop(0, `rgba(${c},0.55)`);
+      g.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${c},0.95)`;
+      ctx.lineWidth = Math.max(1.5, 3 * this.scale);
+      ctx.beginPath();
+      if (o.kind === "gale") {
+        for (let i = 0; i < 3; i++) {
+          ctx.moveTo(x - r, y + (i - 1) * r * 0.5);
+          ctx.quadraticCurveTo(x, y + (i - 1) * r * 0.5 - r * 0.4, x + r, y + (i - 1) * r * 0.5);
+        }
+      } else if (o.kind === "veil") {
+        ctx.arc(x, y, r, Math.PI, 0);
+        ctx.lineTo(x + r, y + r * 0.8);
+        ctx.lineTo(x - r, y + r * 0.8);
+        ctx.closePath();
+      } else {
+        ctx.arc(x, y, r * 0.4, 0, Math.PI * 2);
+        ctx.moveTo(x + r * 0.8, y);
+        ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+    }
+    if (f.echo > 0) {
+      const px = this.sx(f.spirit.x);
+      const py = this.sy(f.spirit.y);
+      const k = (f.time * 1.4) % 1;
+      ctx.strokeStyle = `rgba(120,235,220,${0.5 * (1 - k) * Math.min(1, f.echo)})`;
+      ctx.lineWidth = 2 * this.scale;
+      ctx.beginPath();
+      ctx.arc(px - 260 * this.scale, py, (20 + 90 * k) * this.scale, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
   private hunterLayer(f: FrameState): void {
     const hu = f.hunter;
     if (!hu) return;

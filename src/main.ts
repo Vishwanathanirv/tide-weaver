@@ -21,6 +21,8 @@ import { setStats, statsConfigured, track } from "./telemetry";
 import { gameplay, rewarded, rewardedAvailable } from "./ads";
 import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
+import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
+import { BOOST_LIFT, gainOf, orbsIn, touches, type Orb } from "./boosts";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
 import { REALMS, realmAt, makeMix } from "./realm";
 import { ODDITIES, landmarkX } from "./world";
@@ -380,6 +382,10 @@ function newRun(retry = false): void {
   counters = emptyCounters();
   resetSaga();
   resetHunt();
+  if (mode === "journey" && !quiet() && !campaignDone(save.nights)) {
+    const n = NIGHTS[save.nights.done];
+    window.setTimeout(() => whisper(`Night ${save.nights.done + 1} · ${n.ask}`, 4200), 1600);
+  }
   rec.reset();
   // A run can only be replayed if its hazards were the same from the first press to the last.
   recValid = tip === -1;
@@ -589,6 +595,25 @@ function sagaStep(): void {
 }
 
 /** Where the run got to in the Voyage, and the next relic to go for. Empty in Zen and in the quiet first runs. */
+/** Scores the run against tonight's ask, once, and says how the night went. */
+function nightsLine(): string {
+  if (mode !== "journey" || quiet()) return "";
+  let won = false;
+  if (!nightRun.scored) {
+    nightRun.scored = true;
+    const before = save.nights.done;
+    won = applyRun(save.nights, { km: spirit.distance / 10000, hid: nightRun.hid, outran: nightRun.outran, boosts: nightRun.boosts, caught: nightRun.caught });
+    if (won || save.nights.done !== before) persist();
+  }
+  const s = save.nights;
+  if (campaignDone(s)) {
+    const e = ENDINGS[endingOf(s)];
+    return `<p class="small voyage-line">${won ? "Dawn. " : ""}${e.title}<br>${e.line}</p>`;
+  }
+  const n = NIGHTS[s.done];
+  return `<p class="small voyage-line">${won ? `Night ${s.done} done · ${NIGHTS[s.done - 1].name}<br>` : ""}Night ${s.done + 1} of ${NIGHTS.length} · ${n.name} · ${n.ask}</p>`;
+}
+
 function voyageLine(): string {
   if (mode === "zen" || quiet() || cantoNow < 0) return "";
   const next = nextRelic(save.saga);
@@ -645,12 +670,21 @@ function aberrate(): void {
   aberT = window.setTimeout(() => document.body.classList.remove("cab"), 140);
 }
 
-const LENSES = ["natural", "noir", "neon", "storybook", "vhs"] as const;
+const LENSES = ["natural", "noir", "neon", "storybook", "vhs", "pixel"] as const;
+/** The Pixel lens renders this fraction of the screen and scales it up. */
+const PIXEL_SCALE = 0.3;
 const VIEWS: Record<string, number> = { chase: 1, close: 1.3, epic: 0.72 };
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 function applyLooks(): void {
   document.body.dataset.lens = save.lens;
+  const wasLocked = gov.locked;
+  if (save.lens === "pixel") gov.lock(PIXEL_SCALE);
+  else gov.unlock();
+  if (wasLocked !== gov.locked) {
+    resize();
+    renderer.fx.density = particleDensity();
+  }
   renderer.setView(VIEWS[save.view] ?? 1);
 }
 applyLooks();
@@ -683,7 +717,46 @@ let heartAt = 0;
 let lastHuntState = "away";
 let lastRealm = -1;
 
+/** Boosts taken this run, and seconds of Echo left. */
+const orbsTaken = new Set<number>();
+const nightRun = { hid: 0, outran: 0, boosts: 0, caught: false, scored: false };
+let echoLeft = 0;
+const orbBuf: Orb[] = [];
+const orbView: { x: number; y: number; kind: string; a: number }[] = [];
+
+function boostStep(dt: number): void {
+  echoLeft = Math.max(0, echoLeft - dt);
+  if (!huntOn() && mode === "zen") return;
+  orbsIn(spirit.x - 400, spirit.x + 700, orbBuf);
+  for (const o of orbBuf) {
+    if (orbsTaken.has(o.slot)) continue;
+    const y = terrain.height(o.x) + BOOST_LIFT;
+    if (!touches(o, y, spirit.x, spirit.y)) continue;
+    orbsTaken.add(o.slot);
+    nightRun.boosts++;
+    const g = gainOf(o.kind);
+    run.light = Math.min(1, run.light + g.light);
+    run.score += g.score;
+    if (hunter.active) hunter.gap = Math.min(GAP_MAX - 150, hunter.gap + g.gap);
+    if (g.echo > 0) echoLeft = g.echo;
+    renderer.pulse(o.x, y, 1);
+    whisper(o.kind === "echo" ? "Echo: it follows a sound that is not you." : o.kind === "veil" ? "Veil: it is thrown back." : "Gale: the light rises.", 2600);
+    buzz(20);
+  }
+}
+
+function orbsForFrame(): typeof orbView {
+  orbsIn(spirit.x - 1500, spirit.x + 2600, orbBuf);
+  orbView.length = 0;
+  for (const o of orbBuf) if (!orbsTaken.has(o.slot)) orbView.push({ x: o.x, y: terrain.height(o.x) + BOOST_LIFT, kind: o.kind, a: 1 });
+  return orbView;
+}
+
 function resetHunt(): void {
+  orbsTaken.clear();
+  nightRun.hid = nightRun.outran = nightRun.boosts = 0;
+  nightRun.caught = nightRun.scored = false;
+  echoLeft = 0;
   const fresh = makeHunter();
   Object.assign(hunter, fresh);
   lastHuntState = "away";
@@ -699,14 +772,20 @@ function huntStep(dt: number): void {
     if (hunter.active && (mode === "zen" || over)) hunter.active = false;
     return;
   }
-  const ev2 = hunterStep(hunter, dt, { x: spirit.x, speed: currentSpeed(spirit), grounded: spirit.grounded, under: spirit.under });
+  const ev2 = hunterStep(hunter, dt, { x: spirit.x, speed: currentSpeed(spirit), grounded: spirit.grounded, under: spirit.under, lure: echoLeft > 0 });
   if (ev2 === "caught") {
+    nightRun.caught = true;
     run.light = 0;
     run.ended = true;
     run.cause = "The Hunter found you. Stay in the air, or go under the surface and wait.";
     rev.ended = true;
-  } else if (ev2 === "passed") whisper("It passed over you.", 4200);
-  else if (ev2 === "escaped") whisper("It lost your trail.", 4200);
+  } else if (ev2 === "passed") {
+    nightRun.hid++;
+    whisper("It passed over you.", 4200);
+  } else if (ev2 === "escaped") {
+    nightRun.outran++;
+    whisper("It lost your trail.", 4200);
+  }
   const st = stateOf(hunter);
   if (st !== lastHuntState) {
     if (st === "stalk") whisper("Something is listening.", 3600);
@@ -1348,6 +1427,7 @@ function openGameOver(): void {
   openPanel(`
     <h2 id="panel-title">${mode === "daily" ? `Today's ride · ${today}` : "Your light faded"}</h2>
     <p class="cause">${run.cause}</p>
+    ${nightsLine()}
     ${voyageLine()}
     <div class="final"><b>${fmt(run.score)}</b><span>flow${isNew ? ` · <strong class="new">new best</strong>` : ` · best ${fmt(Math.max(prevBest, run.score))}`}</span></div>
     ${runStats()}
@@ -1878,6 +1958,7 @@ function tick(dt: number): void {
   tideStep();
   sagaStep();
   huntStep(dt);
+  boostStep(dt);
   sightStep();
   clock += dt;
   renderer.pushTrail(spirit.x, spirit.y);
@@ -2255,7 +2336,7 @@ fitBudget();
 // Start where this device settled last time, so the adjustment is not seen twice.
 try {
   const saved = Number(localStorage.getItem("tide-weaver.scale"));
-  if (saved >= 0.55 && saved < gov.scale) {
+  if (!gov.locked && saved >= 0.55 && saved < gov.scale) {
     gov.scale = saved;
     resize();
   }
@@ -2463,6 +2544,8 @@ function frame(now: number): void {
     ribbon: started && !paused && !over && lowPulse.locked,
     bird: birdA,
     hunter: hunter.active && hunter.gap < GAP_MAX ? hunter : null,
+    orbs: started && !over && mode !== "zen" ? orbsForFrame() : [],
+    echo: echoLeft,
   });
   if (clips.active) drawClip();
   if (hudFrame++ % 6 === 0) {

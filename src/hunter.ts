@@ -44,6 +44,8 @@ export interface Ride {
   speed: number;
   grounded: boolean;
   under: boolean;
+  /** An Echo is out: it chases a sound that is not you. */
+  lure?: boolean;
 }
 
 export type HuntEvent = "started" | "passed" | "escaped" | "caught" | null;
@@ -74,7 +76,8 @@ export function hunterStep(h: Hunter, dt: number, p: Ride): HuntEvent {
     return "started";
   }
   // What it hears: the ground carries you, the air does not, the sand hides you.
-  const target = p.under ? 0.25 * p.speed : p.grounded ? 0.78 * p.speed + 420 : 0.3 * p.speed;
+  let target = p.under ? 0.25 * p.speed : p.grounded ? 0.78 * p.speed + 420 : 0.3 * p.speed;
+  if (p.lure) target *= 0.3;
   h.speed += (target - h.speed) * Math.min(1, dt * 2.2);
   h.gap += (p.speed - h.speed) * dt;
   if (p.under) {

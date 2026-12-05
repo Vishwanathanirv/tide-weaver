@@ -5,6 +5,7 @@
  */
 import { BOARD_IDS, SCARF_IDS, SKIN_IDS, clampLevel, noUpgrades, type Upgrades } from "./gear";
 import { QUEST_IDS, deal, targetFor, type Counter, type Quest } from "./quests";
+import { cleanNights, freshNights, type NightsSave } from "./nights";
 import { cleanSaga, freshSaga, type Saga } from "./saga";
 
 export const AURAS = ["ember", "tide", "moth", "comet", "lotus", "prism", "starlight"] as const;
@@ -72,6 +73,8 @@ export interface SaveData {
   quests: Quest[];
   /** The Voyage: relics earned and the furthest Canto reached. */
   saga: Saga;
+  /** The seven Nights of Journey mode. */
+  nights: NightsSave;
   /** -1 lets the five skies change every minute; 0 to 4 fixes one. */
   sky: number;
   /** Keep the last ten seconds in the background so one tap can save a vertical clip. */
@@ -124,6 +127,7 @@ export function defaults(): SaveData {
     sky: -1,
     quests: deal(0),
     saga: freshSaga(),
+    nights: freshNights(),
     clips: false,
   };
 }
@@ -196,7 +200,7 @@ export function sanitize(raw: unknown): SaveData {
     flashes: r.flashes !== false,
     haptics: r.haptics !== false,
     sights: Array.isArray(r.sights) ? [...new Set(r.sights.filter((v): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 100))].slice(0, 20) : [],
-    lens: typeof r.lens === "string" && ["natural", "noir", "neon", "storybook", "vhs"].includes(r.lens) ? r.lens : "natural",
+    lens: typeof r.lens === "string" && ["natural", "noir", "neon", "storybook", "vhs", "pixel"].includes(r.lens) ? r.lens : "natural",
     view: typeof r.view === "string" && ["chase", "close", "epic"].includes(r.view) ? r.view : "chase",
     dread: r.dread !== false,
     playStats: r.playStats !== false,
@@ -212,6 +216,7 @@ export function sanitize(raw: unknown): SaveData {
     sky: typeof r.sky === "number" && Number.isInteger(r.sky) && r.sky >= -1 && r.sky <= 4 ? r.sky : -1,
     quests: cleanQuests(r.quests, rank),
     saga: cleanSaga(r.saga),
+    nights: cleanNights(r.nights),
     clips: typeof r.clips === "boolean" ? r.clips : d.clips,
     daily: daily && typeof daily.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(daily.day) ? { day: daily.day, best: num(daily.best, 0) } : null,
   };

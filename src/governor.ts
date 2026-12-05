@@ -24,6 +24,8 @@ export class Governor {
   scale = 1;
   /** The ceiling the governor may climb back to: the pixel budget for this screen. */
   max = 1;
+  /** The Pixel lens fixes a coarse render scale; while it is on, the governor leaves the scale alone. */
+  locked = false;
   private ema = 16.7;
   private slow = 0;
   private smooth = 0;
@@ -34,12 +36,31 @@ export class Governor {
   /** A new screen size or pixel ratio: restart from its budget. */
   setBudget(max: number): void {
     this.max = max;
+    if (this.locked) return;
     this.scale = Math.min(this.scale, max);
     if (this.scale < max && this.ups === 0) this.scale = max;
   }
 
+  /** Fixes the scale at a coarse value (the Pixel lens). */
+  lock(scale: number): void {
+    this.locked = true;
+    this.scale = scale;
+    this.slow = 0;
+    this.smooth = 0;
+  }
+
+  /** Gives the scale back to the governor, from the budget for this screen. */
+  unlock(): void {
+    if (!this.locked) return;
+    this.locked = false;
+    this.scale = this.max;
+    this.ups = 0;
+    this.skip = 10;
+  }
+
   /** Feed the time since the previous frame, in ms. Returns true when `scale` changed. */
   sample(ms: number, active: boolean): boolean {
+    if (this.locked) return false;
     if (!active || ms > 120 || ms <= 0) {
       this.skip = 8;
       this.slow = 0;
