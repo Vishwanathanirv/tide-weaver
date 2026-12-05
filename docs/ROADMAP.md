@@ -8,6 +8,8 @@ Also built: adaptive ground (a temper of -1, 0 or 1, stored in ghosts, never in 
 
 Per-realm music: one chord progression and brightness per realm, taking over at the next chord.
 
+Trials: nine one-task courses (rings, air time, under the surface, perfect streak, boosts, a close Hunter, gems, a long ride) with a par and one to three stars.
+
 Hollow secrets: three Lamps hang high in every Hollow stretch, worth 1,500 flow and counted in the save.
 
 Next: a campaign of Nights beyond seven, more secrets in the other realms.

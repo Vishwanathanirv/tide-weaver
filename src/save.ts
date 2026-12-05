@@ -5,6 +5,7 @@
  */
 import { BOARD_IDS, SCARF_IDS, SKIN_IDS, clampLevel, noUpgrades, type Upgrades } from "./gear";
 import { QUEST_IDS, deal, targetFor, type Counter, type Quest } from "./quests";
+import { cleanTrials, freshTrials, type TrialsSave } from "./trials";
 import { cleanTemper, freshTemper, type Temper } from "./temper";
 import { cleanNights, freshNights, type NightsSave } from "./nights";
 import { cleanSaga, freshSaga, type Saga } from "./saga";
@@ -76,6 +77,8 @@ export interface SaveData {
   saga: Saga;
   /** The seven Nights of Journey mode. */
   nights: NightsSave;
+  /** Stars and best times of the Trials. */
+  trials: TrialsSave;
   /** Lamps of the Hollow found, ever. */
   lamps: number;
   /** How the ground has adapted to recent runs. */
@@ -133,6 +136,7 @@ export function defaults(): SaveData {
     quests: deal(0),
     saga: freshSaga(),
     nights: freshNights(),
+    trials: freshTrials(),
     lamps: 0,
     temper: freshTemper(),
     clips: false,
@@ -224,6 +228,7 @@ export function sanitize(raw: unknown): SaveData {
     quests: cleanQuests(r.quests, rank),
     saga: cleanSaga(r.saga),
     nights: cleanNights(r.nights),
+    trials: cleanTrials(r.trials),
     lamps: Math.min(9999, Math.max(0, Math.floor(num(r.lamps, 0)))),
     temper: cleanTemper(r.temper),
     clips: typeof r.clips === "boolean" ? r.clips : d.clips,

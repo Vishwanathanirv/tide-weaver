@@ -22,6 +22,7 @@ import { gameplay, rewarded, rewardedAvailable } from "./ads";
 import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { temperRun } from "./temper";
+import { TRIALS, nextTrial, recordTrial, starText, totalStars, type Trial, type TrialStat } from "./trials";
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
 import { gainOf, orbsIn, touches, type Orb } from "./boosts";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
@@ -165,6 +166,7 @@ ui.innerHTML = `
     <button data-pill="journey">Journey</button>
     <button data-pill="daily">Today's ride</button>
     <button data-pill="zen">Zen</button>
+    <button data-pill="trials">Trials</button>
     <button data-pill="goals">Goals</button>
     <button data-pill="voyage" id="voyagepill" hidden>Voyage</button>
     <button data-pill="workshop">Workshop</button>
@@ -365,7 +367,7 @@ let tempered = false;
 function newRun(retry = false): void {
   const seed = mode === "daily" ? hashString("daily:" + today) : hashString("seed:" + seedLabel);
   const linked = linkGhost && linkGhost.seed === seed ? linkGhost : null;
-  runTemper = mode === "daily" ? 0 : linked ? linked.temper : save.temper.t;
+  runTemper = mode === "daily" || trial ? 0 : linked ? linked.temper : save.temper.t;
   tempered = false;
   terrain = new Terrain(seed, runTemper);
   if (allDone(save.quests)) save.quests = deal(save.rank, 3, Math.random);
@@ -485,7 +487,22 @@ let shownCanto = -1;
 let shownHave = -1;
 let shownDone = false;
 /** The first two runs stay quiet: only the controls, no cards, no asks, no whispers. */
-const quiet = (): boolean => save.stats.runs <= 2;
+/** The Trial being ridden, if any, and how it is going. */
+let trial: Trial | null = null;
+let trialIdx = -1;
+let trialT = 0;
+let airT = 0;
+let underT = 0;
+interface TrialResult {
+  won: boolean;
+  secs: number;
+  stars: number;
+  fastest: boolean;
+  why: string;
+}
+let trialResult: TrialResult | null = null;
+
+const quiet = (): boolean => save.stats.runs <= 2 || trial !== null;
 const voyageKnown = (): boolean => save.saga.reached >= 1 || save.saga.relics.length > 0;
 
 function resetSaga(): void {
@@ -603,6 +620,107 @@ function sagaStep(): void {
 }
 
 /** Where the run got to in the Voyage, and the next relic to go for. Empty in Zen and in the quiet first runs. */
+/** The value of a Trial's stat right now. */
+function statOf(s: TrialStat): number {
+  switch (s) {
+    case "km":
+      return spirit.distance / 10000;
+    case "ring":
+      return counters.ring;
+    case "perfect":
+      return counters.perfect;
+    case "streak":
+      return counters.streak;
+    case "air":
+      return airT;
+    case "under":
+      return underT;
+    case "boost":
+      return nightRun.boosts;
+    case "escape":
+      return nightRun.hid + nightRun.outran;
+    case "gem":
+      return counters.gem;
+  }
+}
+
+function trialStep(dt: number): void {
+  if (!trial || trialResult || run.ended || over || !started) return;
+  trialT += dt;
+  if (!spirit.grounded && !spirit.under) airT += dt;
+  if (spirit.under) underT += dt;
+  if (statOf(trial.stat) >= trial.target) {
+    const r = recordTrial(save.trials, trialIdx, trialT);
+    trialResult = { won: true, secs: trialT, stars: starsOfRun(trial, trialT), fastest: r.fastest, why: "" };
+    persist();
+    run.ended = true;
+    run.cause = "";
+    rev.ended = true;
+    return;
+  }
+  if (trialT >= trial.limit) {
+    trialResult = { won: false, secs: trialT, stars: 0, fastest: false, why: "Out of time." };
+    run.ended = true;
+    run.cause = "Out of time.";
+    rev.ended = true;
+  }
+}
+
+const starsOfRun = (t: Trial, secs: number): number => (secs <= t.par[0] ? 3 : secs <= t.par[1] ? 2 : 1);
+
+function trialHtml(): string {
+  if (!trial) return "";
+  const v = statOf(trial.stat);
+  const got = trial.stat === "km" ? `${Math.min(trial.target, v).toFixed(1)}/${trial.target} km` : trial.stat === "air" || trial.stat === "under" ? `${Math.min(trial.target, v).toFixed(0)}/${trial.target} s` : `${Math.min(trial.target, Math.floor(v))}/${trial.target}`;
+  const left = Math.max(0, trial.limit - trialT);
+  return `<li><span>◆ ${trial.name} · ${trial.ask}</span><i>${got}</i></li><li><span>· Time</span><i>${trialT.toFixed(1)} s · par ${trial.par[0]}</i></li><li class="got"><span>· Limit</span><i>${Math.ceil(left)} s</i></li>`;
+}
+
+function startTrial(i: number): void {
+  if (i < 0 || i >= TRIALS.length) return;
+  if (!over) recordBest();
+  trial = TRIALS[i];
+  trialIdx = i;
+  mode = "journey";
+  seedLabel = "t-" + trial.id;
+  tip = -1;
+  newRun();
+  resume();
+  window.setTimeout(() => whisper(`${trial?.name} · ${trial?.ask}`, 3600), 700);
+}
+
+function openTrials(): void {
+  const rows = TRIALS.map((t, i) => {
+    const best = save.trials.best[i];
+    return `<li><b>${t.name}</b><p class="epi">${t.ask} · limit ${t.limit} s</p><span>${starText(save.trials.stars[i])}${best ? ` · best ${(best / 10).toFixed(1)} s` : ""} · par ${t.par[0]} s</span><div class="row"><button data-act="trial" data-i="${i}">${save.trials.stars[i] ? "Again" : "Ride"}</button></div></li>`;
+  }).join("");
+  openPanel(`
+    <h2 id="panel-title">Trials · ${totalStars(save.trials)} of ${TRIALS.length * 3} stars</h2>
+    <ul class="codex">${rows}</ul>
+    <p class="small">One task on a fixed wave. Beat the par for three stars.</p>
+    <div class="row"><button class="primary" data-act="back" data-autofocus>Back</button></div>
+  `);
+}
+
+function openTrialEnd(): void {
+  const t = trial;
+  if (!t) return;
+  const r = trialResult ?? { won: false, secs: trialT, stars: 0, fastest: false, why: run.cause || "The run ended." };
+  endShownAt = performance.now();
+  const nxt = nextTrial(trialIdx);
+  openPanel(`
+    <h2 id="panel-title">${t.name}</h2>
+    <p class="cause">${r.won ? `Cleared in ${r.secs.toFixed(1)} s` : r.why}</p>
+    <div class="final"><b>${r.won ? starText(r.stars) : "☆☆☆"}</b><span>${r.won ? `par ${t.par[0]} s${r.fastest ? " · new best" : ""}` : `needed: ${t.ask.toLowerCase()}`}</span></div>
+    <div class="row">
+      <button class="primary big" data-act="again" data-autofocus>${r.won ? "Beat it" : "Try again"} <kbd>Space</kbd></button>
+      ${r.won && nxt >= 0 ? `<button data-act="nexttrial">Next trial</button>` : ""}
+      <button data-act="trials">All trials</button>
+      <button data-act="journey">Journey mode</button>
+    </div>
+  `);
+}
+
 /** Scores the run against tonight's ask, once, and says how the night went. */
 /** Counts the run toward the ground's temper, once, and says so when it changes. */
 function temperLine(): string {
@@ -743,6 +861,7 @@ const orbBuf: Orb[] = [];
 const orbView: { x: number; y: number; kind: string; a: number }[] = [];
 
 function boostStep(dt: number): void {
+  if (trial && !trial.orbs) return;
   echoLeft = Math.max(0, echoLeft - dt);
   if (!huntOn() && mode === "zen") return;
   orbsIn(spirit.x - 400, spirit.x + 700, orbBuf);
@@ -775,6 +894,8 @@ function orbsForFrame(): typeof orbView {
 }
 
 function resetHunt(): void {
+  trialT = airT = underT = 0;
+  trialResult = null;
   orbsTaken.clear();
   nightRun.hid = nightRun.outran = nightRun.boosts = 0;
   nightRun.caught = nightRun.scored = false;
@@ -785,9 +906,15 @@ function resetHunt(): void {
   lastRealm = -1;
   dreadEl.style.opacity = "0";
   if (import.meta.env.DEV && params.get("hunt")) hunter.nextAt = 0;
+  if (trial?.hunt) {
+    hunter.active = true;
+    hunter.gap = 1100;
+    hunter.speed = 900;
+    hunter.nextAt = 1e9;
+  }
 }
 
-const huntOn = (): boolean => (save.dread || mode === "daily") && mode !== "zen" && hazardsOn() && !quiet() && !run.ended && !over;
+const huntOn = (): boolean => trial ? trial.hunt === true && hazardsOn() && !run.ended && !over : (save.dread || mode === "daily") && mode !== "zen" && hazardsOn() && !quiet() && !run.ended && !over;
 
 function huntStep(dt: number): void {
   if (!huntOn()) {
@@ -1288,6 +1415,7 @@ function openPause(): void {
     <div class="row">
       <button data-act="goals">Goals · rank ${save.rank + 1}</button>
       ${voyageKnown() ? `<button data-act="voyage">Voyage · ${save.saga.relics.length}/${CANTOS.length}</button>` : ""}
+      <button data-act="trials">Trials · ${totalStars(save.trials)}★</button>
       <button data-act="workshop">Workshop · ${save.bank} gems</button>
     </div>
     <p class="small">${mode === "zen" ? "Zen: no light to keep, the road goes on forever." : "Perfect dives and rings refill your light. Keep it burning."}</p>
@@ -1430,6 +1558,7 @@ function openSettings(): void {
 
 /** Saves the run's flow and distance if they beat the records; true if a previous best fell. */
 function recordBest(): boolean {
+  if (trial) return false;
   let isNew = false;
   if (mode === "zen") {
     if (run.score > save.bestZen) {
@@ -1454,6 +1583,10 @@ function recordBest(): boolean {
 }
 
 function openGameOver(): void {
+  if (trial) {
+    openTrialEnd();
+    return;
+  }
   const prevBest = bestFlow();
   const isNew = recordBest();
   endShownAt = performance.now();
@@ -1476,6 +1609,7 @@ function openGameOver(): void {
     <div class="row">
       ${mode === "daily" ? `<button data-act="journey">Journey mode</button>` : `<button data-act="daily">Today's ride</button>`}
       <button data-act="zen">Zen mode</button>
+      <button data-act="trials">Trials</button>
       <button data-act="goals">Goals</button>
       ${voyageKnown() ? `<button data-act="voyage">Voyage</button>` : ""}
       <button data-act="workshop">Workshop</button>
@@ -1521,13 +1655,15 @@ function secondWind(viaAd = false): void {
 
 function rideAgain(): void {
   if (mode === "zen" || mode === "journey") recordBest();
-  if (mode === "journey" && !cleanSeed(params.get("seed"))) seedLabel = Math.random().toString(36).slice(2, 8);
+  if (mode === "journey" && !trial && !cleanSeed(params.get("seed"))) seedLabel = Math.random().toString(36).slice(2, 8);
   newRun();
   resume();
 }
 
 function switchMode(m: Mode): void {
   if (!over) recordBest();
+  trial = null;
+  trialIdx = -1;
   mode = m;
   if (m !== "daily") seedLabel = Math.random().toString(36).slice(2, 8);
   newRun();
@@ -1627,6 +1763,15 @@ panel.addEventListener("click", async (e) => {
       break;
     case "voyage":
       openVoyage();
+      break;
+    case "trials":
+      openTrials();
+      break;
+    case "trial":
+      startTrial(Number(t.dataset.i));
+      break;
+    case "nexttrial":
+      startTrial(nextTrial(trialIdx));
       break;
     case "workshop":
       openWorkshop();
@@ -1794,6 +1939,7 @@ pills.addEventListener("click", (e) => {
     return;
   }
   if (p === "voyage") openVoyage();
+  else if (p === "trials") openTrials();
   else if (p === "goals") openGoals();
   else if (p === "workshop") openWorkshop();
   else if (p === "journey" || p === "zen" || p === "daily") {
@@ -1925,6 +2071,7 @@ function nightHtml(): string {
 }
 
 function goalHtml(): string {
+  if (trial) return trialHtml();
   return nightHtml() + save.quests
     .map((q) => `<li class="${q.done ? "got" : ""}"><span>${q.done ? "✦" : "·"} ${questText(q)}</span><i>${q.done ? "" : Math.min(q.target, counters[q.id]) + "/" + q.target}</i></li>`)
     .join("");
@@ -2002,6 +2149,7 @@ function tick(dt: number): void {
   sagaStep();
   huntStep(dt);
   boostStep(dt);
+  trialStep(dt);
   sightStep();
   clock += dt;
   renderer.pushTrail(spirit.x, spirit.y);
@@ -2587,7 +2735,7 @@ function frame(now: number): void {
     ribbon: started && !paused && !over && lowPulse.locked,
     bird: birdA,
     hunter: hunter.active && hunter.gap < GAP_MAX ? hunter : null,
-    orbs: started && !over && mode !== "zen" ? orbsForFrame() : [],
+    orbs: started && !over && mode !== "zen" && (!trial || trial.orbs) ? orbsForFrame() : [],
     echo: echoLeft,
   });
   if (clips.active) drawClip();
