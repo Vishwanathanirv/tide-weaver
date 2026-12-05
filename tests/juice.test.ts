@@ -34,7 +34,7 @@ describe("callouts", () => {
     expect(j.frozen).toBe(false);
   });
 
-  it("just missing the perfect window is 'inches', a belly flop is 'skill issue'", () => {
+  it("just missing the perfect window is 'inches', a belly flop is 'rough'", () => {
     const j = new Juice();
     const ev = makeEvents();
     ev.landing = "good";
@@ -42,7 +42,7 @@ describe("callouts", () => {
     expect(j.react(ev, 10)?.text).toBe("inches");
     ev.landing = "rough";
     ev.landMiss = 1;
-    expect(j.react(ev, 11)?.text).toBe("skill issue");
+    expect(j.react(ev, 11)?.text).toBe("rough");
   });
 
   it("cooldowns stop the same callout repeating", () => {

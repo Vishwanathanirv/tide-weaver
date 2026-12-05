@@ -9,7 +9,7 @@ import { AURAS, exportCode, importCode, Vault, type Aura, type KV, type SaveData
 import { Terrain, ZONES, BIOMES, LEV_EVERY, biomeAt, lagoonAt } from "./terrain";
 import { ECLIPSE_FROM, ECLIPSE_TO, eclipseK, lagoonFog, stormK } from "./events";
 import { TIDE_AT, tideState, tideX } from "./tide";
-import { LoFi } from "./lofi";
+import { Pulse } from "./pulse";
 import { Juice } from "./juice";
 import { BOARDS, MAX_LEVEL, SCARVES, SKINS, UPGRADES, boardOf, drainOf, pullOf, scarfOf, startSpeedOf, surgeCoolOf, surgeCostOf } from "./gear";
 import { GEMS_PER_GOAL, GEMS_PER_RANK, allDone, check, deal, QUEST_IDS, emptyCounters, questText, type Counter, type Counters } from "./quests";
@@ -37,11 +37,11 @@ interface AuraInfo {
 
 const AURA_INFO: Record<Aura, AuraInfo> = {
   ember: { name: "Ember", need: "Yours from the start", done: () => true, progress: () => "" },
-  tide: { name: "Tide", need: "25 perfect dives", done: (s) => s.perfects >= 25, progress: (s) => `${Math.min(25, s.perfects)}/25` },
+  tide: { name: "Dune", need: "25 perfect dives", done: (s) => s.perfects >= 25, progress: (s) => `${Math.min(25, s.perfects)}/25` },
   moth: { name: "Moth", need: "Fly through 20 rings", done: (s) => s.rings >= 20, progress: (s) => `${Math.min(20, s.rings)}/20` },
   comet: { name: "Comet", need: "Climb 1,500 high", done: (s) => s.maxAltitude >= 1500, progress: (s) => `${Math.min(1500, Math.round(s.maxAltitude))}/1500` },
   lotus: { name: "Lotus", need: "A streak of 10 perfect dives", done: (s) => s.bestStreak >= 10, progress: (s) => `${Math.min(10, s.bestStreak)}/10` },
-  prism: { name: "Prism", need: "Surf 25 km in total", done: (s) => s.distance >= 250000, progress: (s) => `${Math.min(25, s.distance / 10000).toFixed(1)}/25 km` },
+  prism: { name: "Prism", need: "Ride 25 km in total", done: (s) => s.distance >= 250000, progress: (s) => `${Math.min(25, s.distance / 10000).toFixed(1)}/25 km` },
   // Secret: given only by the Starlight Observatory, and listed only once it is found.
   starlight: { name: "Starlight", need: "", done: () => false, progress: () => "" },
 };
@@ -58,25 +58,25 @@ const ACHIEVEMENTS: { id: string; name: string; need: string; test: (c: Ctx) => 
   { id: "streak5", name: "In the pocket", need: "5 perfect dives in a row", test: (c) => c.s.bestCombo >= 5 },
   { id: "streak15", name: "Unbroken", need: "15 perfect dives in a row", test: (c) => c.s.bestCombo >= 15 },
   { id: "rings10", name: "Ring keeper", need: "10 rings in one run", test: (c) => c.s.ringsTaken >= 10 },
-  { id: "km1", name: "Out to sea", need: "Surf 1 km in one run", test: (c) => c.s.distance >= 10000 },
-  { id: "km5", name: "Far shore", need: "Surf 5 km in one run", test: (c) => c.s.distance >= 50000 },
+  { id: "km1", name: "Into the dunes", need: "Ride 1 km in one run", test: (c) => c.s.distance >= 10000 },
+  { id: "km5", name: "Far dunes", need: "Ride 5 km in one run", test: (c) => c.s.distance >= 50000 },
   { id: "radiant", name: "Radiant", need: "Reach the Radiant tier", test: (c) => c.run.tier >= 2 },
   { id: "transcendent", name: "Transcendent", need: "Reach the Transcendent tier", test: (c) => c.run.tier >= 3 },
   { id: "sky", name: "Touch the sky", need: "Climb 2,000 high", test: (c) => c.s.maxAlt >= 2000 },
   { id: "flow50k", name: "Deep flow", need: "50,000 flow in one run", test: (c) => c.run.score >= 50000 },
   { id: "skies", name: "Five skies", need: "See all five skies in one run", test: (c) => c.clock >= CYCLE * (STYLE_COUNT - 1) + BLEND },
-  { id: "daily", name: "Same wave as everyone", need: "Ride today's wave for a minute", test: (c) => c.run.mode === "daily" && c.run.time >= 60 },
-  { id: "zen", name: "Still water", need: "Ten minutes in Zen", test: (c) => c.run.mode === "zen" && c.run.time >= 600 },
+  { id: "daily", name: "Same dune as everyone", need: "Ride today's dune for a minute", test: (c) => c.run.mode === "daily" && c.run.time >= 60 },
+  { id: "zen", name: "Still sand", need: "Ten minutes in Zen", test: (c) => c.run.mode === "zen" && c.run.time >= 600 },
   { id: "surge", name: "Burst", need: "Use a Surge", test: () => save.stats.surges > 0 },
-  { id: "observatory", name: "Starlight Observatory", need: "Found above the rain", test: () => false, secret: true },
+  { id: "observatory", name: "Starlight Observatory", need: "Found above the storm", test: () => false, secret: true },
   { id: "rail", name: "Rail rider", need: "Grind a sky-rail", test: () => counters.rail > 0 },
-  { id: "bless", name: "Blessed", need: "Thread three shrine gates in a row", test: () => counters.bless > 0 },
-  { id: "whirl", name: "Cannonball", need: "Ride a whirlpool", test: () => counters.whirl > 0 },
-  { id: "storm", name: "Above the storm", need: "Ride a thunderhead updraft", test: () => counters.storm > 0 },
+  { id: "bless", name: "Blessed", need: "Thread three stone gates in a row", test: () => counters.bless > 0 },
+  { id: "whirl", name: "Cannonball", need: "Ride a sand vortex", test: () => counters.whirl > 0 },
+  { id: "storm", name: "Above the storm", need: "Ride a storm updraft", test: () => counters.storm > 0 },
   { id: "moon", name: "Moon leap", need: "Fly through the eclipse at 8 km", test: (c) => c.s.x >= ECLIPSE_FROM && c.s.x <= ECLIPSE_TO },
-  { id: "leviathan", name: "Through the runes", need: "Thread the Leviathan's rune ring", test: () => false },
-  { id: "wave", name: "Outran the wave", need: "Escape the tidal wave at 3 km", test: () => false },
-  { id: "voyage", name: "The tide comes home", need: "Earn all eleven relics of the Voyage", test: () => voyageDone(save.saga) },
+  { id: "leviathan", name: "Through the runes", need: "Thread the Worm's rune ring", test: () => false },
+  { id: "wave", name: "Outran the storm", need: "Escape the storm wall at 3 km", test: () => false },
+  { id: "voyage", name: "The crossing is done", need: "Earn all eleven relics of the Voyage", test: () => voyageDone(save.saga) },
 ];
 
 /** The observatory shows itself to a spirit flying this high while the ink rain falls. */
@@ -102,7 +102,7 @@ const harmony = new Harmony(score);
 setStats(save.playStats);
 score.setMuted(save.muted);
 score.setVolumes(save.musicVolume, save.notesVolume);
-const lofi = new LoFi(score);
+const lowPulse = new Pulse(score);
 const juice = new Juice();
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -126,7 +126,7 @@ const ICON = {
 
 ui.innerHTML = `
   <header class="hud">
-    <div class="mark">Tide-Weaver</div>
+    <div class="mark">Wind-Weaver</div>
     <div class="flow"><span id="flow">0</span><span class="unit">flow</span></div>
     <div class="light" id="light" role="meter" aria-label="Light" aria-valuemin="0" aria-valuemax="100"><i id="light-fill"></i></div>
     <div class="mult" id="mult"></div>
@@ -139,7 +139,7 @@ ui.innerHTML = `
   <nav class="controls" aria-label="Game">
     <button id="b-sound" aria-label="Sound" data-tip="Sound · M">${icon(save.muted ? ICON.mute : ICON.sound)}</button>
     <button id="b-aura" aria-label="Auras and milestones" data-tip="Auras">${icon(ICON.aura)}</button>
-    <button id="b-daily" aria-label="Today's wave" data-tip="Today's wave">${icon(ICON.sun)}</button>
+    <button id="b-daily" aria-label="Today's dune" data-tip="Today's dune">${icon(ICON.sun)}</button>
     <button id="b-help" aria-label="How to play" data-tip="How to play · H">${icon(ICON.help)}</button>
     <button id="b-pause" aria-label="Pause" data-tip="Pause · P">${icon(ICON.pause)}</button>
   </nav>
@@ -153,8 +153,9 @@ ui.innerHTML = `
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <a class="tag" href="./" aria-label="coralctrl">a coralctrl game</a>
   <nav class="pills" id="pills" aria-label="Start">
+    <button data-pill="more" id="morepill" class="more">More</button>
     <button data-pill="journey">Journey</button>
-    <button data-pill="daily">Today's wave</button>
+    <button data-pill="daily">Today's dune</button>
     <button data-pill="zen">Zen</button>
     <button data-pill="goals">Goals</button>
     <button data-pill="voyage" id="voyagepill" hidden>Voyage</button>
@@ -365,7 +366,9 @@ function newRun(retry = false): void {
     spirit.x = spirit.px = Number(params.get("km")) * 10000;
     spirit.y = spirit.py = terrain.height(spirit.x) + 220;
   }
-  // Dev only: ?streak=N starts with that streak, to look at the dolphins.
+  // Dev only: ?style=N fixes one of the five skies.
+  if (import.meta.env.DEV && params.get("style")) save.sky = Number(params.get("style"));
+  // Dev only: ?streak=N starts with that streak, to look at the escort craft.
   if (import.meta.env.DEV && params.get("streak")) spirit.combo = Number(params.get("streak"));
   run = makeRun(mode, tip !== -1, drainOf(save.up.vessel));
   counters = emptyCounters();
@@ -602,7 +605,7 @@ function openVoyage(): void {
   openPanel(`
     <h2 id="panel-title">The Voyage · ${have} of ${CANTOS.length} relics</h2>
     <ul class="codex">${rows}</ul>
-    ${voyageDone(save.saga) ? `<p class="small">${EPILOGUE}</p>` : `<p class="small">Each Canto sits on a stretch of the sea. Reach it, do what it asks, keep the relic.</p>`}
+    ${voyageDone(save.saga) ? `<p class="small">${EPILOGUE}</p>` : `<p class="small">Each Canto sits on a stretch of the desert. Reach it, do what it asks, keep the relic.</p>`}
     <div class="row"><button class="primary" data-act="back" data-autofocus>Back</button></div>
   `);
 }
@@ -719,7 +722,7 @@ async function saveClipNow(): Promise<void> {
     return;
   }
   clipUntil = 0;
-  const file = new File([c.blob], `tide-weaver-clip.${c.ext}`, { type: c.blob.type });
+  const file = new File([c.blob], `wind-weaver-clip.${c.ext}`, { type: c.blob.type });
   if (navigator.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
     try {
       await navigator.share({ files: [file] });
@@ -757,7 +760,7 @@ function drawClip(): void {
   c.fillStyle = "rgba(255,255,255,0.9)";
   c.textAlign = "left";
   c.font = "600 22px ui-serif, Georgia, serif";
-  c.fillText("TIDE-WEAVER", 28, ch - 56);
+  c.fillText("WIND-WEAVER", 28, ch - 56);
   c.font = "700 34px ui-rounded, system-ui, sans-serif";
   c.fillText(`${fmt(run.score)} flow`, 28, ch - 18);
 }
@@ -795,7 +798,7 @@ function surgeNow(): void {
   renderer.kick(0.3);
   renderer.punchIn(0.06);
   renderer.pulse(spirit.x, terrain.height(spirit.x), 0.8);
-  renderer.fx.burst(spirit.x, spirit.y, 36, 520, [190, 230, 255], 0, 0.8);
+  renderer.fx.burst(spirit.x, spirit.y, 36, 520, [240, 212, 168], 0, 0.8);
   renderer.callout("SURGE", "lock", spirit.x, spirit.y + 60, false);
   persist();
 }
@@ -927,7 +930,7 @@ const endsStrip = (): string => {
   return save.ends.map((n) => SONG[Math.min(7, Math.ceil((n / m) * 7))]).join("");
 };
 const songStrip = () => score.song.map((d) => SONG[Math.min(7, Math.floor((d / 15) * 8))]).join("") || "▁";
-const modeName = () => (mode === "daily" ? `Today's wave · ${today}` : mode === "zen" ? `Zen · wave ${seedLabel}` : `Journey · wave ${seedLabel}`);
+const modeName = () => (mode === "daily" ? `Today's dune · ${today}` : mode === "zen" ? `Zen · dune ${seedLabel}` : `Journey · dune ${seedLabel}`);
 
 function baseUrl(): string {
   const u = new URL(location.href);
@@ -953,7 +956,7 @@ function shareUrl(): string {
 
 function shareText(): string {
   const canto = mode === "zen" || quiet() || cantoNow < 0 ? "" : `\nCanto ${ROMAN[cantoBest]} · ${CANTOS[cantoBest].title}${runRelics ? ` · ${runRelics} relic${runRelics > 1 ? "s" : ""} this run` : ""}`;
-  return `Tide-Weaver · ${modeName()}\n${fmt(run.score)} flow · streak ×${spirit.bestCombo} · ${(spirit.distance / 10000).toFixed(2)} km${canto}\n${songStrip()}\n${shareUrl()}`;
+  return `Wind-Weaver · ${modeName()}\n${fmt(run.score)} flow · streak ×${spirit.bestCombo} · ${(spirit.distance / 10000).toFixed(2)} km${canto}\n${songStrip()}\n${shareUrl()}`;
 }
 async function copy(text: string): Promise<boolean> {
   try {
@@ -1004,7 +1007,7 @@ function postcard(): void {
   x.fillRect(0, 0, c.width, c.height);
   x.fillStyle = "#fff";
   x.font = `500 ${22 * s}px ui-serif, Georgia, serif`;
-  x.fillText(mode === "zen" || quiet() || cantoNow < 0 ? "TIDE-WEAVER" : `TIDE-WEAVER  ·  CANTO ${ROMAN[cantoBest]}  ·  ${CANTOS[cantoBest].title.toUpperCase()}`, 36 * s, c.height - 92 * s);
+  x.fillText(mode === "zen" || quiet() || cantoNow < 0 ? "WIND-WEAVER" : `WIND-WEAVER  ·  CANTO ${ROMAN[cantoBest]}  ·  ${CANTOS[cantoBest].title.toUpperCase()}`, 36 * s, c.height - 92 * s);
   x.font = `700 ${44 * s}px ui-rounded, system-ui, sans-serif`;
   x.fillText(`${fmt(run.score)} flow`, 36 * s, c.height - 44 * s);
   x.font = `500 ${16 * s}px ui-rounded, system-ui, sans-serif`;
@@ -1014,7 +1017,7 @@ function postcard(): void {
     if (!b) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(b);
-    a.download = `tide-weaver-${mode === "daily" ? today : seedLabel}.png`;
+    a.download = `wind-weaver-${mode === "daily" ? today : seedLabel}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }, "image/png");
@@ -1052,7 +1055,7 @@ function openPause(): void {
       ${voyageKnown() ? `<button data-act="voyage">Voyage · ${save.saga.relics.length}/${CANTOS.length}</button>` : ""}
       <button data-act="workshop">Workshop · ${save.bank} gems</button>
     </div>
-    <p class="small">${mode === "zen" ? "Zen: no light to keep, the waves go on forever." : "Perfect dives and rings refill your light. Keep it burning."}</p>
+    <p class="small">${mode === "zen" ? "Zen: no light to keep, the dunes go on forever." : "Perfect dives and rings refill your light. Keep it burning."}</p>
   `);
 }
 
@@ -1080,7 +1083,7 @@ function openAuras(): void {
   `);
 }
 
-const gemsLine = () => `<p class="small">${fmt(save.bank)} abyss gems. Gems come from the deep, from goals and from ranking up.</p>`;
+const gemsLine = () => `<p class="small">${fmt(save.bank)} gems. Gems come from under the sand, from goals and from ranking up.</p>`;
 
 function openGoals(): void {
   const items = save.quests
@@ -1217,7 +1220,7 @@ function openGameOver(): void {
   const isNew = recordBest();
   endShownAt = performance.now();
   openPanel(`
-    <h2 id="panel-title">${mode === "daily" ? `Today's wave · ${today}` : "Your light faded"}</h2>
+    <h2 id="panel-title">${mode === "daily" ? `Today's dune · ${today}` : "Your light faded"}</h2>
     <p class="cause">${run.cause}</p>
     ${voyageLine()}
     <div class="final"><b>${fmt(run.score)}</b><span>flow${isNew ? ` · <strong class="new">new best</strong>` : ` · best ${fmt(Math.max(prevBest, run.score))}`}</span></div>
@@ -1231,7 +1234,7 @@ function openGameOver(): void {
       <button data-act="postcard">Postcard</button>
     </div>
     <div class="row">
-      ${mode === "daily" ? `<button data-act="journey">Journey mode</button>` : `<button data-act="daily">Today's wave</button>`}
+      ${mode === "daily" ? `<button data-act="journey">Journey mode</button>` : `<button data-act="daily">Today's dune</button>`}
       <button data-act="zen">Zen mode</button>
       <button data-act="goals">Goals</button>
       ${voyageKnown() ? `<button data-act="voyage">Voyage</button>` : ""}
@@ -1283,7 +1286,7 @@ function switchMode(m: Mode): void {
   if (m !== "daily") seedLabel = Math.random().toString(36).slice(2, 8);
   newRun();
   resume();
-  toast(m === "zen" ? "Zen: endless, no light to keep" : m === "daily" ? "Today's wave: the same for everyone" : "Journey: keep your light burning");
+  toast(m === "zen" ? "Zen: endless, no light to keep" : m === "daily" ? "Today's dune: the same for everyone" : "Journey: keep your light burning");
 }
 
 panel.addEventListener("click", async (e) => {
@@ -1445,7 +1448,7 @@ panel.addEventListener("click", async (e) => {
       const code = (panel.querySelector("#code") as HTMLTextAreaElement | null)?.value ?? "";
       const data = importCode(code);
       if (!data) {
-        toast("That code isn't a valid Tide-Weaver save.");
+        toast("That code isn't a valid Wind-Weaver save.");
         break;
       }
       save = data;
@@ -1519,6 +1522,12 @@ pills.addEventListener("click", (e) => {
       track("chest", { gems });
       syncPills();
     }
+    return;
+  }
+  if (p === "more") {
+    pills.classList.toggle("open");
+    // Let go of the button so Space starts the ride instead of pressing it again.
+    b?.blur();
     return;
   }
   if (p === "voyage") openVoyage();
@@ -1652,7 +1661,7 @@ function goalHtml(): string {
 function ghostText(): string {
   if (tideStart >= 0 && !tideDone) {
     const m = Math.max(0, Math.round((spirit.x - tideX(spirit.frames - tideStart, tideBase)) / 10));
-    return `The wave is ${m} m behind`;
+    return `The storm is ${m} m behind`;
   }
   if (!replay || !linkGhost) return "";
   if (replay.done) return `Ghost faded at ${(replay.spirit.distance / 10000).toFixed(2)} km`;
@@ -1669,7 +1678,7 @@ function tideStep(): void {
       // Anchored to where you are, so a late start (tips just finished) still gives a full chase.
       tideBase = spirit.x;
       tideDone = false;
-      renderer.showBanner("The tidal wave");
+      renderer.showBanner("The storm wall");
       score.thud(1);
       renderer.kick(0.6);
     }
@@ -1681,14 +1690,14 @@ function tideStep(): void {
     tideDone = true;
     run.light = 0;
     run.ended = true;
-    run.cause = "The tidal wave caught you. Dive to keep your speed.";
+    run.cause = "The storm wall caught you. Dive to keep your speed.";
     rev.ended = true;
   } else if (st === "escaped") {
     tideDone = true;
     save.bank += 5;
     award("wave");
     sagaEvents.add("wave");
-    renderer.showBanner("You outran the wave · +5 gems");
+    renderer.showBanner("You outran the storm · +5 gems");
     score.motif(0, true);
     persist();
   }
@@ -1770,7 +1779,7 @@ function tick(dt: number): void {
   }
   if (ev.whirlOut) {
     counters.whirl++;
-    renderer.fx.burst(spirit.x, ground, 50, 640, [200, 240, 255], 0, 1);
+    renderer.fx.burst(spirit.x, ground, 50, 640, [240, 212, 168], 0, 1);
     renderer.kick(0.5);
     renderer.punchIn(0.08);
     renderer.callout("CANNONBALL", "lock", spirit.x, spirit.y + 60, true);
@@ -1835,15 +1844,15 @@ function tick(dt: number): void {
   if (spoutT > 0) {
     spoutT -= dt;
     const k = Math.max(0, spoutT / 0.55);
-    for (let i = 0; i < 3; i++) renderer.fx.spawn(spoutX + (Math.random() - 0.5) * 46 * k, terrain.height(spoutX) + 4, (Math.random() - 0.5) * 90, 260 + Math.random() * 520 * k, 0.9, 1.6, [215, 240, 255], 0);
+    for (let i = 0; i < 3; i++) renderer.fx.spawn(spoutX + (Math.random() - 0.5) * 46 * k, terrain.height(spoutX) + 4, (Math.random() - 0.5) * 90, 260 + Math.random() * 520 * k, 0.9, 1.6, [240, 212, 168], 0);
   }
   if (dropletT > 0) {
     dropletT -= dt;
-    if (spirit.frames % 2 === 0) renderer.fx.spawn(spirit.x - 16, spirit.y + 8, -sp * 0.2 + Math.random() * 80, 40 + Math.random() * 110, 0.7, 1.5, [215, 240, 255], 0);
+    if (spirit.frames % 2 === 0) renderer.fx.spawn(spirit.x - 16, spirit.y + 8, -sp * 0.2 + Math.random() * 80, 40 + Math.random() * 110, 0.7, 1.5, [240, 212, 168], 0);
   }
   if (boardFx && spirit.frames % 2 === 0) {
     if (boardFx === "ember") renderer.fx.spawn(spirit.x - 8, spirit.y, -sp * 0.12 + Math.random() * 40, 40 + Math.random() * 100, 1, 1.8, [255, 120 + ((Math.random() * 70) | 0), 40], 0);
-    else renderer.fx.spawn(spirit.x - 8, spirit.y, -sp * 0.1 + Math.random() * 50, (Math.random() - 0.5) * 60, 1.2, 2.6, [200, 235, 255], 0);
+    else renderer.fx.spawn(spirit.x - 8, spirit.y, -sp * 0.1 + Math.random() * 50, (Math.random() - 0.5) * 60, 1.2, 2.6, [240, 212, 168], 0);
   }
   if (save.aura === "starlight" && spirit.frames % 3 === 0) renderer.fx.spawn(spirit.x + (Math.random() - 0.5) * 20, spirit.y + (Math.random() - 0.2) * 30, -sp * 0.08, (Math.random() - 0.5) * 50, 1.3, 1.6, [255, 246, 200], 0);
   if (!spirit.under && alt > 2200 && spirit.frames % 45 === 0) score.chime(11 + (Math.floor(spirit.frames / 45) % 4), 0.4);
@@ -1853,7 +1862,7 @@ function tick(dt: number): void {
   }
   // Skimming just above the water without touching it pulls up a wake of droplets and ripples.
   if (!spirit.grounded && !spirit.under && alt > 0 && alt < 55 && sp > 650 && spirit.frames % 2 === 0) {
-    renderer.fx.spawn(spirit.x, ground + 4, -sp * 0.15 + Math.random() * 60, 90 + Math.random() * 130, 0.5, 1.5, [215, 240, 255], 0);
+    renderer.fx.spawn(spirit.x, ground + 4, -sp * 0.15 + Math.random() * 60, 90 + Math.random() * 130, 0.5, 1.5, [240, 212, 168], 0);
     renderer.foam(spirit.x, 14);
   }
   if (!spirit.under && alt > 700 && spirit.frames % 150 === 0) score.chime(12 + (Math.floor(spirit.frames / 150) % 3), 0.3);
@@ -1868,7 +1877,7 @@ function tick(dt: number): void {
     save.stats.perfects++;
     if (spirit.combo > save.stats.bestStreak) save.stats.bestStreak = spirit.combo;
     renderer.fx.burst(spirit.x, spirit.y, 26 + Math.min(20, spirit.combo * 2), 420, [255, 236, 190], 0, 0.9);
-    renderer.fx.burst(spirit.x, ground + 6, 22, 340, [255, 255, 255], 0, 0.7);
+    renderer.fx.burst(spirit.x, ground + 6, 22, 340, [255, 238, 208], 0, 0.7);
     renderer.pulse(spirit.x, ground, 0.55 + Math.min(0.6, spirit.combo * 0.08));
     renderer.popup(spirit.combo > 1 ? `Perfect ×${spirit.combo}` : "Perfect", spirit.x, spirit.y);
     renderer.kick(0.2 + Math.min(0.2, spirit.combo * 0.02));
@@ -1876,15 +1885,15 @@ function tick(dt: number): void {
     renderer.punchIn(0.025 + Math.min(0.03, spirit.combo * 0.005));
     unlockAuras();
   } else if (ev.landing === "good") {
-    renderer.fx.burst(spirit.x, ground + 6, 16, 300, [255, 255, 255], 0, 0.6);
+    renderer.fx.burst(spirit.x, ground + 6, 16, 300, [255, 238, 208], 0, 0.6);
     score.chain(pitchChain++, zone, 0.6);
     buzz(20);
   } else if (ev.landing === "rough") {
     pitchChain = 0;
     buzz([30, 20, 40]);
     score.splash();
-    renderer.fx.spawn(spirit.x, spirit.y, 0, 0, 0.8, 1, [210, 235, 255], 1);
-    renderer.fx.burst(spirit.x, spirit.y, 8, 220, [200, 230, 255], 0, 0.6);
+    renderer.fx.spawn(spirit.x, spirit.y, 0, 0, 0.8, 1, [240, 212, 168], 1);
+    renderer.fx.burst(spirit.x, spirit.y, 8, 220, [240, 212, 168], 0, 0.6);
   }
   if (ev.apex) score.note(Math.min(14, 2 + alt / 130), zone, 0.5);
   if (ev.ring) {
@@ -1906,15 +1915,15 @@ function tick(dt: number): void {
   }
   if (ev.plunge) {
     score.splash();
-    renderer.fx.burst(spirit.x, ground, 30, 380, [180, 230, 255], 0, 0.8);
+    renderer.fx.burst(spirit.x, ground, 30, 380, [240, 212, 168], 0, 0.8);
     renderer.punchIn(0.04);
   }
   if (ev.breach) {
-    addTrick("Abyss Breach", 500);
+    addTrick("Sand Burst", 500);
     buzz([15, 30, 25]);
     score.note(11, 1, 0.9);
     score.note(14, 1, 0.7, 1);
-    renderer.fx.burst(spirit.x, ground, 26, 300, [200, 240, 255], 0, 1);
+    renderer.fx.burst(spirit.x, ground, 26, 300, [240, 212, 168], 0, 1);
     renderer.pulse(spirit.x, ground, 0.8);
     spoutT = 0.55;
     spoutX = spirit.x;
@@ -1935,7 +1944,7 @@ function tick(dt: number): void {
   const lag = lagoonAt(spirit.x);
   if (lag !== inLagoon) {
     inLagoon = lag;
-    if (lag) renderer.showBanner("The lagoon · a breather");
+    if (lag) renderer.showBanner("The oasis · a breather");
   }
   const eclipsed = eclipseK(spirit.x) > 0.5;
   if (eclipsed !== inEclipse) {
@@ -1945,7 +1954,7 @@ function tick(dt: number): void {
   const lm = Math.round(spirit.x / LEV_EVERY);
   if (lm >= 1 && lm !== levShown && spirit.x > lm * LEV_EVERY - 2800 && spirit.x < lm * LEV_EVERY) {
     levShown = lm;
-    renderer.showBanner("The Leviathan stirs");
+    renderer.showBanner("The Worm stirs");
     score.thud(0.8);
   }
   if (!stormShown && stormK(spirit.x) > 0.4) {
@@ -1961,11 +1970,11 @@ function tick(dt: number): void {
     pitchChain = 0;
     renderer.shatter(spirit.x, spirit.y, [255, 210, 160]);
     score.splash();
-    renderer.callout("skill issue", "skill", spirit.x, spirit.y, true);
+    renderer.callout("rough", "skill", spirit.x, spirit.y, true);
     renderer.swing(0.07);
     recordBest();
-    const why = ev.crash === "spike" ? "on a crystal spike" : ev.crash === "gate" ? "into a tide gate" : "landing upside down";
-    toast(`Shattered ${why} · ${(spirit.distance / 10000).toFixed(2)} km`);
+    const why = ev.crash === "spike" ? "on a crystal spike" : ev.crash === "gate" ? "into a stone gate" : "landing upside down";
+    toast(`Lost the landing, ${why} · ${(spirit.distance / 10000).toFixed(2)} km`);
     chain.length = 0;
     chainPts = 0;
     respawn = 0.1;
@@ -2017,9 +2026,9 @@ function tick(dt: number): void {
   }
   // Spray off the board when it is fast, and a bright wake while surging.
   if (spirit.grounded && spirit.speed > 700 && spirit.frames % 2 === 0) {
-    renderer.fx.spawn(spirit.x, ground + 6, -spirit.speed * 0.22 + Math.random() * 90, 70 + Math.random() * 190, 0.55, 1.6, [215, 240, 255], 0);
+    renderer.fx.spawn(spirit.x, ground + 6, -spirit.speed * 0.22 + Math.random() * 90, 70 + Math.random() * 190, 0.55, 1.6, [240, 212, 168], 0);
   }
-  if (spirit.surge > 0) renderer.fx.burst(spirit.x, spirit.y, 2, 280, [190, 230, 255], 0, 0.5);
+  if (spirit.surge > 0) renderer.fx.burst(spirit.x, spirit.y, 2, 280, [240, 212, 168], 0, 0.5);
   if (!surgeHinted && tip === -1 && !spirit.grounded && alt > 240 && run.time > 8 && save.stats.surges === 0) {
     surgeHinted = true;
     toast(coarse ? "Surge: tap the Surge button, swipe up or double-tap" : "Surge: Right Arrow, Shift or right-click");
@@ -2245,17 +2254,17 @@ function frame(now: number): void {
     rivalView.angle = rs.angle;
     rivalView.a = rival.passed ? Math.max(0.25, 0.55 - Math.max(0, spirit.x - rs.x) / 6000) : 0.8;
   }
-  // Module 1: the lo-fi stems follow the multiplier.
+  // The low pulse follows the multiplier.
   const live = started && !paused && !over && ending < 0;
-  const change = lofi.update(run.mult, live);
+  const change = lowPulse.update(run.mult, live);
   if (change === "locked") {
     renderer.setCinema(true);
     renderer.callout("LOCKED IN", "lock", spirit.x, spirit.y + 90, true);
     renderer.pulse(spirit.x, terrain.height(spirit.x), 1.2);
     renderer.punchIn(0.08);
   } else if (change === "released") renderer.setCinema(false);
-  lofi.skim(live && spirit.grounded, speed);
-  renderer.setBass(lofi.bass());
+  lowPulse.skim(live && spirit.grounded, speed);
+  renderer.setBass(lowPulse.bass());
   score.setUnderwater(spirit.under && live);
   renderer.draw({
     spirit: vs,
@@ -2291,7 +2300,7 @@ function frame(now: number): void {
     eclipse: eclipseK(spirit.x),
     storm: stormK(spirit.x),
     fog: lagoonFog(spirit.x),
-    ribbon: started && !paused && !over && lofi.locked,
+    ribbon: started && !paused && !over && lowPulse.locked,
     bird: birdA,
   });
   if (clips.active) drawClip();

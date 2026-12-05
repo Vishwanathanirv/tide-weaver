@@ -1,4 +1,4 @@
-# Tide-Weaver
+# Wind-Weaver (repository name: tide-weaver)
 
 Free browser game by coralctrl. Vanilla TypeScript + Vite, Canvas 2D, Web Audio. No runtime dependencies and no asset files.
 
@@ -11,9 +11,9 @@ Free browser game by coralctrl. Vanilla TypeScript + Vite, Canvas 2D, Web Audio.
 - `src/terrain.ts` analytic seeded hills, biomes, per-chunk rings, gems, jets, trick rings, collapsing crests, spikes and gates (all seeded, timed by physics frame)
 - `src/render.ts` five skies blended by weight, particle pool, trail, camera
 - `src/audio.ts` procedural score: pad, rain, wind, four instruments, quantised notes; owns the AudioContext and the 88 BPM grid
-- `src/lofi.ts` lo-fi loop on the shared grid: keys and crackle always, hats at ×1.5, bass and snare at ×3.0 (LOCKED IN), water skim, bass meter
+- `src/pulse.ts` the low pulse on the shared grid: silent until x3 (LOCKED IN), then a deep drop, a frame drum and a round bass; also the sand hiss under the board
 - `src/surfer.ts` silhouette rider, energy board, 10-segment Verlet scarf (visual only)
-- `src/world.ts` drawing for gems, jets, caustics, spikes and tide gates
+- `src/world.ts` drawing for gems, vents, sand glow, spikes, stone gates, the Worm, the Canto lanterns and the white bird
 - `src/juice.ts` hit-stop clock and callouts (clean, inches, skill issue); never changes physics results
 - `vite.config.ts` also emits `dist/sw.js`: offline precache of exactly the built files, cache name hashed from the list
 - `src/ghost.ts` input log, link codec and `Replay` (a second spirit on its own Terrain); `src/quests.ts` goal pool and rules; `src/gear.ts` boards and scarves; `src/clip.ts` staggered MediaRecorders for 9:16 clips
@@ -24,6 +24,8 @@ Free browser game by coralctrl. Vanilla TypeScript + Vite, Canvas 2D, Web Audio.
 - `tests/` physics determinism, run rules, juice, terrain, saves, music
 
 ## Rules
+- Look: a desert of five skies (Amber Dusk, Blue Hour, Ember Night, Noon Gold, Dust Storm), flat layered dunes with a lit crest and a shaded lee; nothing blue or watery. Sound: D minor, slow, no crackle or hats. Keep the HUD to score, light, multiplier and the one ask.
+- Storage keys and ids keep their old names (tide-weaver.*, the tide aura, relic and Canto ids) so existing saves load; only the words on screen changed.
 - The Voyage reads counters and position only. Only public-domain sources; a line in quotes must be the author's exact words, otherwise the source says "after". No italics anywhere (use `font-style: normal`; avoid cite, em, i for text).
 - Keep the game loop allocation-free: reuse event objects, pools and typed arrays.
 - Physics must stay deterministic for a seed and input sequence. The test enforces it. Hit-stop and other juice delay real time only; telemetry fields on StepEvents are read-only.

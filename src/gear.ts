@@ -26,13 +26,13 @@ export interface Scarf {
 }
 
 export const BOARDS: readonly Board[] = [
-  { id: "wake", name: "Wake", price: 0, dive: 2.1, flip: 7.2, reach: 1, note: "Balanced" },
-  { id: "anchor", name: "Anchor", price: 30, dive: 2.35, flip: 6.2, reach: 1, note: "Dives harder, flips slower" },
+  { id: "wake", name: "Drift", price: 0, dive: 2.1, flip: 7.2, reach: 1, note: "Balanced" },
+  { id: "anchor", name: "Slab", price: 30, dive: 2.35, flip: 6.2, reach: 1, note: "Dives harder, flips slower" },
   { id: "feather", name: "Feather", price: 40, dive: 1.9, flip: 8.4, reach: 1.12, note: "Floats, flips fast, wider ring reach" },
   { id: "tempest", name: "Tempest", price: 90, dive: 2.25, flip: 7.8, reach: 1.06, note: "Heavy dive, quick flips" },
   // New boards go at the end: ghost links store a board by its position in this list.
   { id: "cinder", name: "Cinder", price: 70, dive: 2.2, flip: 7.4, reach: 1.04, fx: "ember", note: "Volcanic: leaves embers" },
-  { id: "rime", name: "Rime", price: 70, dive: 2, flip: 7.8, reach: 1.08, fx: "frost", note: "Glacial: leaves frost mist" },
+  { id: "rime", name: "Salt", price: 70, dive: 2, flip: 7.8, reach: 1.08, fx: "frost", note: "Pale: leaves a salt mist" },
 ];
 
 export const SCARVES: readonly Scarf[] = [
@@ -66,7 +66,7 @@ export interface Upgrade {
 }
 export const UPGRADES: readonly Upgrade[] = [
   { id: "vessel", name: "Light Vessel", note: "Light drains 8% slower per level", price: [15, 30, 55, 85, 125] },
-  { id: "magnet", name: "Tide Magnet", note: "Wider ring pull, a little even outside Surge", price: [20, 35, 60, 90, 130] },
+  { id: "magnet", name: "Pull Magnet", note: "Wider ring pull, a little even outside Surge", price: [20, 35, 60, 90, 130] },
   { id: "core", name: "Surge Core", note: "Faster Surge recharge, less light spent", price: [25, 40, 65, 95, 135] },
   { id: "boost", name: "Start Boost", note: "Begin each run faster, +30 speed per level", price: [20, 35, 60, 90, 130] },
 ];

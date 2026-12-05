@@ -1,24 +1,24 @@
 /**
- * Procedural score. Nothing is pre-recorded: a pad drone follows your speed, rain and wind follow
- * the weather, and every dive, ring and apex plays a pentatonic note on the instrument of the
- * shore you are crossing, quantised to an eighth-note grid so a run always sounds like music.
+ * Procedural score. Nothing is pre-recorded: a low drone follows your speed, wind and dust follow
+ * the weather, and every dive, ring and apex plays a D minor pentatonic note on the instrument of
+ * the sky you are crossing, quantised to an eighth-note grid so a run always sounds like music.
  */
 
-const PENTA = [0, 2, 4, 7, 9];
-/** Semitones above the root for scale degrees 1 2 3 5 6 8 9. */
-const CHAIN = [0, 2, 4, 7, 9, 12, 14];
-const ROOT = 62; // D4: the melody stays in D major pentatonic, so any note fits any chord.
+const PENTA = [0, 3, 5, 7, 10];
+/** Semitones above the root for the climbing chain: D F G A C D F. */
+const CHAIN = [0, 3, 5, 7, 10, 12, 15];
+const ROOT = 62; // D4: the melody stays in D minor pentatonic, so any note fits any chord.
 const CHORDS = [
-  [50, 57, 61], // Dmaj7 : twilight
-  [47, 57, 62], // Bm7   : moonlit
-  [45, 52, 56], // Amaj7 : aurora
-  [43, 50, 54], // Gmaj7 : dawn
-  [40, 50, 55], // Em7   : rain
+  [38, 45, 53], // Dm   : amber dusk
+  [43, 50, 58], // Gm   : blue hour
+  [46, 53, 62], // Bb   : ember night
+  [41, 48, 57], // F    : noon gold
+  [45, 52, 60], // Am   : dust
 ];
 const GRID = 60 / 88 / 2;
 
 /**
- * The Tide-Weaver motif: five notes that rise to the crest and settle (F#4 A4 D5 B4 A4).
+ * The Wind-Weaver motif: five notes that rise to the crest and settle (G4 A4 D5 C5 A4).
  * Scale degrees and eighth-note offsets. It opens the first ride, answers every fifth perfect dive
  * in a streak, and swells for the big moments.
  */
@@ -71,7 +71,7 @@ export class Score {
   /** The last notes played, as scale degrees, for the share card. */
   readonly song: number[] = [];
 
-  /** Shared with the lo-fi engine so both play on one clock and one mix. */
+  /** Shared with the low pulse so both play on one clock and one mix. */
   get context(): AudioContext | null {
     return this.ctx;
   }
@@ -94,7 +94,7 @@ export class Score {
   get gridOrigin(): number {
     return this.t0;
   }
-  /** 0..1: how much of the old string pad sits under the lo-fi keys. */
+  /** 0..1: how much of the string pad sits under the harmonic bed. */
   padLevel = 0.22;
 
   get ready(): boolean {
@@ -409,7 +409,7 @@ export class Score {
     this.play(degree, instrument, velocity, this.nextSlot() + later * GRID);
   }
 
-  /** Rising pitch chain on consecutive rings and clean landings: 1 2 3 5 6 8 9 of the D major scale, then it holds. */
+  /** Rising pitch chain on consecutive rings and clean landings: 1 2 3 5 6 8 9 of D minor pentatonic, then it holds. */
   chain(step: number, instrument = 1, velocity = 0.9, later = 0): void {
     const i = Math.max(0, Math.min(CHAIN.length - 1, Math.floor(step)));
     this.remember(i * 2);

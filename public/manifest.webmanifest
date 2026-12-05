@@ -1,12 +1,12 @@
 {
-  "name": "Tide-Weaver",
-  "short_name": "Tide-Weaver",
-  "description": "Surf endless waves, pull backflips and dive into the abyss. Every move plays a note.",
+  "name": "Wind-Weaver",
+  "short_name": "Wind-Weaver",
+  "description": "Ride endless dunes, pull backflips and dive under the sand. Every move plays a note.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "background_color": "#0b0d22",
-  "theme_color": "#0b0d22",
+  "background_color": "#1a0f0c",
+  "theme_color": "#1a0f0c",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },

@@ -5,7 +5,7 @@ import type { Look } from "./surfer";
 import { mulberry32 } from "./rng";
 import type { CalloutKind } from "./juice";
 import { Surfer } from "./surfer";
-import { abyss, albatross, birds, cantoGates, caustics, caverns, meteors, deepLife, foreground, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, props, rails, shrines, thunderheads, whirls, type View } from "./world";
+import { abyss, albatross, birds, cantoGates, caustics, caverns, meteors, deepLife, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, rails, shrines, thunderheads, whirls, type View } from "./world";
 
 type RGB = [number, number, number];
 
@@ -14,7 +14,7 @@ type RGB = [number, number, number];
  * aurora, layered paper-cut dawn and sumi-e ink rain. Every layer is drawn per style and
  * blended by weight, so the crossfades are real changes of paint, not colour tints.
  */
-export const STYLES = ["Watercolour Twilight", "Moonlit Sea", "Aurora", "Paper Dawn", "Ink Rain"] as const;
+export const STYLES = ["Amber Dusk", "Blue Hour", "Ember Night", "Noon Gold", "Dust Storm"] as const;
 export const STYLE_COUNT = STYLES.length;
 const TW = 0;
 const MOON = 1;
@@ -36,14 +36,21 @@ interface Palette {
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 const PAL: Palette[] = [
-  { skyTop: hex("#241f52"), skyBot: hex("#e8957d"), m: [hex("#8a6aa8"), hex("#6d4f93"), hex("#4b3777")], seaTop: hex("#3d5c9c"), seaBot: hex("#141a42"), line: hex("#ffe2cf"), accent: hex("#ffd39a"), orb: hex("#fff3d6") },
-  { skyTop: hex("#02040f"), skyBot: hex("#0e2150"), m: [hex("#101a40"), hex("#0b1434"), hex("#070d24")], seaTop: hex("#0a2a52"), seaBot: hex("#01040b"), line: hex("#cfe6ff"), accent: hex("#9fd0ff"), orb: hex("#eef6ff") },
-  { skyTop: hex("#03141c"), skyBot: hex("#1c3a4c"), m: [hex("#21404d"), hex("#17313d"), hex("#0e212a")], seaTop: hex("#0f3a44"), seaBot: hex("#03131a"), line: hex("#8affd6"), accent: hex("#c59bff"), orb: hex("#eafff7") },
-  { skyTop: hex("#ffc27a"), skyBot: hex("#fff0d2"), m: [hex("#f0956b"), hex("#d2654f"), hex("#97404a")], seaTop: hex("#2c7a78"), seaBot: hex("#123d46"), line: hex("#fff7e4"), accent: hex("#ff9f43"), orb: hex("#fffaf0") },
-  { skyTop: hex("#252a31"), skyBot: hex("#8d939c"), m: [hex("#5a5f68"), hex("#3b3f46"), hex("#22252a")], seaTop: hex("#2a2f36"), seaBot: hex("#0b0d10"), line: hex("#ece9e1"), accent: hex("#d7e3ee"), orb: hex("#ffffff") },
+  { skyTop: hex("#3a2748"), skyBot: hex("#f0a062"), m: [hex("#c0725a"), hex("#9a5048"), hex("#683a40")], seaTop: hex("#ee9a56"), seaBot: hex("#8c4332"), line: hex("#ffe5be"), accent: hex("#ffcf8a"), orb: hex("#fff1d2") },
+  { skyTop: hex("#050818"), skyBot: hex("#2c3b75"), m: [hex("#2e3160"), hex("#212650"), hex("#161a3c")], seaTop: hex("#4c4784"), seaBot: hex("#1a1842"), line: hex("#d4dcff"), accent: hex("#aab8ff"), orb: hex("#f2f5ff") },
+  { skyTop: hex("#10050a"), skyBot: hex("#6a2420"), m: [hex("#55222a"), hex("#3b171e"), hex("#240b12")], seaTop: hex("#a63d22"), seaBot: hex("#3a1213"), line: hex("#ffb680"), accent: hex("#ff8650"), orb: hex("#ffe7cf") },
+  { skyTop: hex("#f6c98a"), skyBot: hex("#fff2da"), m: [hex("#f2a860"), hex("#da8444"), hex("#ac5a34")], seaTop: hex("#f2a84e"), seaBot: hex("#b8582c"), line: hex("#fff7e4"), accent: hex("#ff9f43"), orb: hex("#fffaf0") },
+  { skyTop: hex("#4b3a30"), skyBot: hex("#bb9d7c"), m: [hex("#917560"), hex("#6d5646"), hex("#483629")], seaTop: hex("#8c6d56"), seaBot: hex("#3d2c22"), line: hex("#f2e2cc"), accent: hex("#ffd9b0"), orb: hex("#fff4e4") },
 ];
 
-const ZONE_TINT: RGB[] = [hex("#ffd9a0"), hex("#9cefff"), hex("#b9f29d"), hex("#d6a6ff")];
+const ZONE_TINT: RGB[] = [hex("#ffd9a0"), hex("#ffc08a"), hex("#ffe9c4"), hex("#f2b0a0")];
+
+/** One dune: a long gentle windward slope and a short steep slip face. 0 to 1 over a period of 2 pi. */
+function dune(u: number): number {
+  const q = u / (Math.PI * 2);
+  const p = q - Math.floor(q);
+  return p < 0.7 ? 0.5 - 0.5 * Math.cos((Math.PI * p) / 0.7) : 0.5 + 0.5 * Math.cos((Math.PI * (p - 0.7)) / 0.3);
+}
 
 function mixPal(w: readonly number[], pick: (p: Palette) => RGB, out: RGB): RGB {
   out[0] = out[1] = out[2] = 0;
@@ -598,7 +605,6 @@ export class Renderer {
     this.eclipseK = f.eclipse;
     this.skyBoost = Math.max(f.eclipse, high);
     this.sky(f, wt);
-    this.wind(f);
     this.stormFront(f);
     this.meteors(f);
     this.view.ctx = ctx;
@@ -620,7 +626,6 @@ export class Renderer {
     this.runes(f);
     this.seaLayer(f, wt);
     this.underwater(f, wt);
-    this.rays(f);
     leviathan(this.view, f.terrain, f.time);
     whirls(this.view, f.terrain, f.time);
     this.view.ctx = ctx;
@@ -632,10 +637,9 @@ export class Renderer {
     abyss(this.view, f.terrain, f.time);
     meteors(this.view, f.terrain, f.time, f.frame);
     hazards(this.view, f.terrain, f.frame, f.hazardsLive, f.spirit.bless);
-    props(this.view, f.terrain, f.time);
     this.fogLayer(f, px, py);
     if (f.bird > 0.02) albatross(this.view, px, py, f.time, f.bird);
-    life(this.view, f.terrain, px, py, f.time, wt[MOON] + wt[AUR] * 0.9 + wt[TW] * 0.35);
+    life(this.view, f.terrain, f.time, wt[MOON] + wt[AUR] * 0.9 + wt[TW] * 0.35);
     perched(this.view, f.terrain, this.perch, px, f.time, mixPal(wt, (p) => p.skyBot, this.tmp));
     this.traces(f);
     this.mist(f, wt);
@@ -651,7 +655,6 @@ export class Renderer {
     this.spiritLayer(f, px, py);
     this.tideLayer(f);
     this.motes(f, wt);
-    foreground(this.view, this.camX, f.time, mixPal(wt, (p) => p.skyBot, this.tmp));
     framing(this.view, this.camX, f.time, mixPal(wt, (p) => p.skyBot, this.tmp));
     this.weatherLayer(f, wt);
     this.textLayer(f);
@@ -744,10 +747,10 @@ export class Renderer {
       ctx.globalCompositeOperation = "lighter";
       for (let band = 0; band < 3; band++) {
         const top = h * (0.08 + band * 0.07);
-        const col = band === 1 ? "197,155,255" : "120,255,200";
+        const col = band === 1 ? "255,170,110" : "255,120,80";
         const g2 = ctx.createLinearGradient(0, top - 20, 0, top + h * 0.22);
         g2.addColorStop(0, `rgba(${col},0)`);
-        g2.addColorStop(0.35, `rgba(${col},${0.22 * wt[AUR]})`);
+        g2.addColorStop(0.35, `rgba(${col},${0.1 * wt[AUR]})`);
         g2.addColorStop(1, `rgba(${col},0)`);
         ctx.fillStyle = g2;
         ctx.beginPath();
@@ -824,30 +827,15 @@ export class Renderer {
       ctx.arc(mx, my, r * 1.02, 0, Math.PI * 2);
       ctx.fill();
     }
-    const cw = wt[TW] + wt[PAPER] + wt[INK] * 0.6 + wt[MOON] * 0.25;
-    if (cw > 0.01) {
-      for (let i = 0; i < 6; i++) {
-        const span = w + 400;
-        const cx = (((i * 337 + 90 - this.camX * 0.04 - f.time * 6) % span) + span) % span - 200;
-        const cy = h * (0.12 + ((i * 53) % 30) / 100);
-        const r = 30 + ((i * 71) % 40);
-        if (wt[PAPER] > 0.01) {
-          ctx.globalAlpha = wt[PAPER];
-          ctx.fillStyle = "rgba(140,60,30,0.16)";
-          this.puff(cx + 5, cy + 7, r);
-          ctx.fillStyle = "#fff6e6";
-          this.puff(cx, cy, r);
-        }
-        const soft = wt[TW] + wt[INK] * 0.6 + wt[MOON] * 0.25;
-        if (soft > 0.01) {
-          ctx.globalAlpha = soft * 0.3;
-          ctx.fillStyle = wt[INK] > wt[TW] ? "#9aa1ab" : wt[MOON] > wt[TW] ? "#3b4f7a" : "#f6c9c0";
-          this.puff(cx, cy, r * 1.2);
-          ctx.globalAlpha = soft * 0.16;
-          this.puff(cx + 6, cy - 4, r * 1.4);
-        }
+    // High haze: a few long thin streaks, nothing more.
+    const haze = wt[TW] + wt[PAPER] + wt[INK] * 0.5;
+    if (haze > 0.01) {
+      ctx.fillStyle = `rgba(255,236,210,${0.07 * haze})`;
+      for (let i = 0; i < 4; i++) {
+        const span = w + 600;
+        const cx = (((i * 421 + 60 - this.camX * 0.03 - f.time * 4) % span) + span) % span - 300;
+        ctx.fillRect(cx, h * (0.14 + ((i * 47) % 28) / 100), 260 + (i % 3) * 120, 2);
       }
-      ctx.globalAlpha = 1;
     }
   }
 
@@ -875,7 +863,7 @@ export class Renderer {
       for (let i = 0; i < n; i++) {
         const x = i * step;
         const u = (x + off) / (380 - layer * 60);
-        const y = baseY - amp * (0.55 + 0.3 * Math.sin(u + seed) + 0.12 * Math.sin(u * 2.3 + seed * 2) + 0.05 * Math.sin(u * 5.1));
+        const y = baseY - amp * (0.3 + 0.5 * dune(u + seed) + 0.22 * dune(u * 0.43 + seed * 3) + 0.04 * Math.sin(u * 5.1));
         this.ridge[i * 2] = x;
         this.ridge[i * 2 + 1] = y;
       }
@@ -896,6 +884,11 @@ export class Renderer {
       };
       // Atmospheric haze: the far range sits closer to the colour of the sky.
       const haze = (2 - layer) * 0.18;
+      if (layer < 2) {
+        // Distance pales and cools everything: the far range nearly melts into the sky.
+        ctx.fillStyle = css(sky, haze * 1.4);
+        fillRidge(0, 0);
+      }
       if (wt[TW] > 0.01) {
         ctx.fillStyle = css(col, 0.42 * wt[TW]);
         fillRidge(0, 0);
@@ -1009,23 +1002,22 @@ export class Renderer {
     path(0);
     ctx.fill();
 
-    // Moon or sun on the water: a column of broken light under it.
-    const refl = wt[TW] * 0.5 + wt[MOON] + wt[AUR] * 0.5 + wt[PAPER] * 0.6;
-    if (refl > 0.01) {
-      const mx = this.moonX;
-      const idx = clamp(Math.round((mx + 4) / step), 0, n - 1);
-      const surf = this.sea[idx * 2 + 1];
-      ctx.globalCompositeOperation = "lighter";
-      const c = wt[PAPER] > 0.5 ? "255,200,120" : wt[MOON] + wt[AUR] > wt[TW] ? "200,225,255" : "255,225,200";
-      for (let i = 0; i < 16; i++) {
-        const y = surf + 8 + i * 9;
-        if (y > h) break;
-        const wob = Math.sin(f.time * 1.7 + i * 1.3) * 10;
-        const len = (36 - i * 1.6) * (0.6 + 0.4 * Math.sin(f.time * 2.3 + i));
-        ctx.fillStyle = `rgba(${c},${refl * 0.22 * (1 - i / 16)})`;
-        ctx.fillRect(mx + wob - len / 2, y, len, 2);
+    // Leeward faces fall into shadow: every slope that climbs to the right darkens under its crest.
+    for (let layer = 0; layer < 2; layer++) {
+      const depth = (layer ? 110 : 44) * this.scale;
+      ctx.fillStyle = layer ? "rgba(48,14,28,0.12)" : "rgba(48,14,28,0.16)";
+      ctx.beginPath();
+      ctx.moveTo(this.sea[0], this.sea[1]);
+      for (let i = 1; i < n; i++) ctx.lineTo(this.sea[i * 2], this.sea[i * 2 + 1]);
+      let k = 0;
+      for (let i = n - 1; i >= 0; i--) {
+        const prev = this.sea[Math.max(0, i - 1) * 2 + 1];
+        const up = (prev - this.sea[i * 2 + 1]) / step;
+        k += (Math.min(1, Math.max(0, (up - 0.06) / 0.5)) - k) * 0.3;
+        ctx.lineTo(this.sea[i * 2], this.sea[i * 2 + 1] + k * depth);
       }
-      ctx.globalCompositeOperation = "source-over";
+      ctx.closePath();
+      ctx.fill();
     }
 
     const line = mixPal(wt, (p) => p.line, this.tmp);
@@ -1092,14 +1084,14 @@ export class Renderer {
     }
   }
 
-  /** Glowing plankton drifting below the surface. */
+  /** Warm motes of dust drifting under the sand. */
   private underwater(f: FrameState, wt: number[]): void {
     const amount = (wt[TW] * 0.4 + wt[MOON] + wt[AUR] + wt[INK] * 0.15 + wt[PAPER] * 0.1) * this.fx.density;
     if (amount < 0.02 || this.seaN === 0) return;
     const { ctx, w, h } = this;
     const step = 6;
     ctx.globalCompositeOperation = "lighter";
-    const c = wt[AUR] > 0.4 ? "140,255,210" : wt[MOON] > 0.4 ? "170,210,255" : "180,255,235";
+    const c = wt[MOON] > 0.4 ? "170,190,255" : "255,196,130";
     for (let i = 0; i < 46; i++) {
       const span = w + 60;
       const x = (((hash(i) * span - this.camX * (0.4 + hash(i + 50) * 0.5) * this.scale + f.time * 8) % span) + span) % span - 30;
@@ -1338,11 +1330,11 @@ export class Renderer {
     if (k < 0.02) return;
     const { ctx, w, h } = this;
     const g = ctx.createLinearGradient(0, 0, 0, h * 0.62);
-    g.addColorStop(0, `rgba(8,10,26,${0.7 * k})`);
-    g.addColorStop(1, "rgba(8,10,26,0)");
+    g.addColorStop(0, `rgba(30,14,8,${0.7 * k})`);
+    g.addColorStop(1, "rgba(30,14,8,0)");
     ctx.fillStyle = g;
     ctx.fillRect(-20, -20, w + 40, h * 0.62 + 20);
-    ctx.fillStyle = `rgba(22,26,52,${0.8 * k})`;
+    ctx.fillStyle = `rgba(58,34,26,${0.8 * k})`;
     const span = w + 400;
     for (let i = 0; i < 9; i++) {
       const cx = ((((i * 263 - this.camX * 0.05 * this.scale - f.time * 5) % span) + span) % span) - 200;
@@ -1352,7 +1344,7 @@ export class Renderer {
     const p = (f.time % 5.3) / 0.5;
     if (p < 1 && f.flashes && !f.reducedMotion) {
       const flash = (p < 0.2 ? p / 0.2 : (1 - p) / 0.8) * (0.6 + 0.4 * Math.sin(p * 40));
-      ctx.fillStyle = `rgba(190,205,255,${0.28 * flash * k})`;
+      ctx.fillStyle = `rgba(255,214,170,${0.28 * flash * k})`;
       ctx.fillRect(-20, -20, w + 40, h + 40);
     }
   }
@@ -1514,10 +1506,10 @@ export class Renderer {
   private midSea(f: FrameState, wt: number[]): void {
     const { ctx, w, h } = this;
     const T = f.terrain;
-    const col = mixPal(wt, (p) => p.m[2], this.tmp);
     const rim = mixPal(wt, (p) => p.accent, this.tmp2);
     const glowy = wt[MOON] + wt[AUR];
     for (let j = 0; j < 2; j++) {
+      const col = mixPal(wt, (p) => p.m[j === 0 ? 1 : 2], this.tmp);
       const par = j === 0 ? 0.3 : 0.55;
       const base = h * (this.horizon - 0.1 + j * 0.035);
       ctx.beginPath();
@@ -1530,76 +1522,12 @@ export class Renderer {
       ctx.lineTo(w + 24, h + 10);
       ctx.lineTo(-24, h + 10);
       ctx.closePath();
-      ctx.fillStyle = css(col, 0.5 + j * 0.12);
+      ctx.fillStyle = css(col, 0.92);
       ctx.fill();
-      ctx.strokeStyle = css(rim, 0.14 + glowy * 0.2 + j * 0.06);
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = css(rim, 0.3 + glowy * 0.25 + j * 0.1);
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
-  }
-
-  /** Long, faint streaks of wind drifting across the sky. */
-  private wind(f: FrameState): void {
-    if (f.reducedMotion) return;
-    const { ctx, w, h } = this;
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "rgb(255,255,255)";
-    ctx.lineWidth = 1.6;
-    const span = w + 520;
-    for (let i = 0; i < 5; i++) {
-      const xs = ((((i * 340 - f.time * (55 + i * 14) - this.camX * 0.04 * this.scale) % span) + span) % span) - 260;
-      const baseY = h * (0.1 + i * 0.075);
-      for (let k = 0; k < 14; k++) {
-        ctx.globalAlpha = Math.sin((Math.PI * (k + 0.5)) / 14) * 0.17;
-        ctx.beginPath();
-        ctx.moveTo(xs + k * 26, baseY + Math.sin(k * 0.55 + f.time * 0.8 + i) * 16);
-        ctx.lineTo(xs + (k + 1) * 26, baseY + Math.sin((k + 1) * 0.55 + f.time * 0.8 + i) * 16);
-        ctx.stroke();
-      }
-    }
-    ctx.globalAlpha = 1;
-    ctx.lineCap = "butt";
-    ctx.globalCompositeOperation = "source-over";
-  }
-
-  /** Shafts of light slanting into the water, and foam caps on the steep faces of the waves. */
-  private rays(f: FrameState): void {
-    const { ctx, w, h } = this;
-    const T = f.terrain;
-    const strength = f.spirit.under ? 1 : 0.55;
-    ctx.globalCompositeOperation = "lighter";
-    const span = w + 300;
-    for (let i = 0; i < 6; i++) {
-      const sxp = ((((i * 213 + f.time * 16 * (0.7 + i * 0.1) - this.camX * 0.5 * this.scale) % span) + span) % span) - 150;
-      const y0 = this.sy(T.height(this.wx(sxp)));
-      if (y0 > h) continue;
-      const width = (22 + (i % 3) * 10) * this.scale;
-      const lean = 0.32 * (h - y0);
-      const g = ctx.createLinearGradient(sxp, y0, sxp + lean, h);
-      g.addColorStop(0, `rgba(190,238,255,${0.16 * strength * (0.6 + 0.4 * Math.sin(f.time * 0.8 + i))})`);
-      g.addColorStop(1, "rgba(190,238,255,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(sxp - width, y0);
-      ctx.lineTo(sxp + width, y0);
-      ctx.lineTo(sxp + lean + width * 3, h);
-      ctx.lineTo(sxp + lean - width * 3, h);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "rgb(240,250,255)";
-    for (let x = -10; x <= w + 10; x += 20) {
-      const wx = this.wx(x);
-      const a = Math.abs(T.slope(wx));
-      if (a < 0.5) continue;
-      ctx.globalAlpha = Math.min(0.7, (a - 0.5) * 1.6);
-      ctx.beginPath();
-      ctx.ellipse(x, this.sy(T.height(wx)) + 1, 6 * this.scale, 1.8 * this.scale, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
   }
 
   /** The tidal wave: a wall of dark water with a foaming, curling crest, closing in from the left. */
@@ -1613,8 +1541,8 @@ export class Renderer {
       const near = clamp(1 + edge / (w * 1.3), 0, 1);
       if (near > 0.02) {
         const g = ctx.createLinearGradient(0, 0, w * (0.25 + 0.25 * near), 0);
-        g.addColorStop(0, `rgba(2,12,28,${0.95 * near * t.a * (f.flashes && !f.reducedMotion ? 0.8 + 0.2 * Math.sin(f.time * 6) : 0.9)})`);
-        g.addColorStop(1, "rgba(4,18,36,0)");
+        g.addColorStop(0, `rgba(40,18,10,${0.95 * near * t.a * (f.flashes && !f.reducedMotion ? 0.8 + 0.2 * Math.sin(f.time * 6) : 0.9)})`);
+        g.addColorStop(1, "rgba(60,30,16,0)");
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w * 0.5, h);
       }
@@ -1625,8 +1553,8 @@ export class Renderer {
     ctx.save();
     ctx.globalAlpha = t.a;
     const g = ctx.createLinearGradient(edge - w * 0.5, 0, edge, 0);
-    g.addColorStop(0, "rgba(4,14,30,0.98)");
-    g.addColorStop(1, "rgba(18,64,104,0.95)");
+    g.addColorStop(0, "rgba(36,16,10,0.98)");
+    g.addColorStop(1, "rgba(176,112,62,0.95)");
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(-40, h + 40);
@@ -1637,7 +1565,7 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
     ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = "rgba(220,242,255,0.5)";
+    ctx.fillStyle = "rgba(255,226,180,0.4)";
     for (let x = Math.max(-20, edge - w * 0.6); x <= edge; x += 22) {
       ctx.beginPath();
       ctx.arc(x, crest(x) + 2, 6 + 4 * Math.sin(x * 0.07 + f.time * 5), 0, Math.PI * 2);
@@ -1651,17 +1579,22 @@ export class Renderer {
     if (f.intro <= 0.01) return;
     const { ctx, w, h } = this;
     const a = f.intro;
-    const size = clamp(w * 0.075, 34, 92);
+    const size = clamp(w * 0.075, 26, 92);
     ctx.textAlign = "center";
     ctx.globalAlpha = a;
-    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    // On a pale sky the name turns to deep umber so it stays readable.
+    const top = mixPal(f.weights, (p) => p.skyTop, this.tmp);
+    const bot = mixPal(f.weights, (p) => p.skyBot, this.tmp2);
+    const lum = (c: RGB) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+    const bright = (lum(top) + lum(bot)) / 2 > 150;
+    ctx.shadowColor = bright ? "rgba(255,240,210,0.6)" : "rgba(0,0,0,0.45)";
     ctx.shadowBlur = 24;
-    ctx.fillStyle = "rgba(255,255,255,0.96)";
+    ctx.fillStyle = bright ? "rgba(84,38,24,0.96)" : "rgba(255,255,255,0.96)";
     ctx.font = `600 ${size}px ui-serif, Georgia, serif`;
     const spread = size * (0.28 + 0.5 * (1 - a));
     ctx.letterSpacing = `${spread}px`;
     const bob = Math.sin(f.time * 0.8) * 4;
-    ctx.fillText("TIDE-WEAVER", w / 2 + spread / 2, h * 0.3 - (1 - a) * 36 + bob);
+    ctx.fillText("WIND-WEAVER", w / 2 + spread / 2, h * 0.3 - (1 - a) * 36 + bob);
     ctx.shadowBlur = 12;
     if (f.title) {
       ctx.font = `500 ${size * 0.2}px ui-rounded, system-ui, sans-serif`;
@@ -1853,27 +1786,21 @@ export class Renderer {
   private weatherLayer(f: FrameState, wt: number[]): void {
     const { ctx, w, h } = this;
     if (wt[INK] > 0.01) {
-      ctx.strokeStyle = `rgba(220,228,236,${0.35 * wt[INK]})`;
+      ctx.strokeStyle = `rgba(255,226,186,${0.3 * wt[INK]})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      const drops = Math.round(140 * this.fx.density);
-      for (let i = 0; i < drops; i++) {
-        const sx = (i * 97.3 + f.time * 60 - this.camX * 0.3) % (w + 80);
-        const x = sx < 0 ? sx + w + 80 : sx;
-        const y = (i * 53.7 + f.time * (700 + (i % 7) * 60)) % (h + 40);
-        ctx.moveTo(x - 40, y - 20);
-        ctx.lineTo(x - 40 - 7, y + 4);
+      const grains = Math.round(120 * this.fx.density);
+      for (let i = 0; i < grains; i++) {
+        const x = w - ((f.time * (900 + (i % 7) * 120) + i * 173) % (w + 160)) + 80;
+        const y = ((i * 61.7) % h) * 0.92 + h * 0.04 + Math.sin(f.time * 0.7 + i) * 6;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 46 + (i % 5) * 10, y + 7);
       }
       ctx.stroke();
-      const phase = f.time % 9.7;
-      if (phase < 0.18 && !f.reducedMotion && f.flashes) {
-        ctx.fillStyle = `rgba(240,244,255,${(0.18 - phase) * 1.6 * wt[INK]})`;
-        ctx.fillRect(0, 0, w, h);
-      }
     }
     const sp = Math.max((f.speed - 900) / 1300, f.surge * 0.9);
     if (sp > 0 && !f.reducedMotion) {
-      ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.25, sp * 0.3)})`;
+      ctx.strokeStyle = `rgba(255,236,204,${Math.min(0.25, sp * 0.3)})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let i = 0; i < 18; i++) {

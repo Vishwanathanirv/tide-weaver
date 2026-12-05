@@ -12,24 +12,24 @@ export interface QuestDef {
 }
 
 export const QUEST_DEFS: readonly QuestDef[] = [
-  { id: "breach", text: (n) => `Breach ${n} times in one run`, targets: [3, 4, 6, 8] },
+  { id: "breach", text: (n) => `Burst out of the sand ${n} times in one run`, targets: [3, 4, 6, 8] },
   { id: "perfect", text: (n) => `${n} perfect dives in one run`, targets: [8, 12, 18, 25] },
   { id: "ring", text: (n) => `Fly through ${n} rings in one run`, targets: [12, 18, 26, 36] },
   { id: "centre", text: (n) => `${n} dead-centre rings in one run`, targets: [3, 5, 8, 12] },
   { id: "flipCentre", text: (n) => (n > 1 ? `${n} dead-centre rings mid-backflip` : "Take a dead-centre ring mid-backflip"), targets: [1, 2, 3, 4] },
-  { id: "gem", text: (n) => `Collect ${n} abyss gems in one run`, targets: [6, 9, 13, 18] },
+  { id: "gem", text: (n) => `Collect ${n} deep gems in one run`, targets: [6, 9, 13, 18] },
   { id: "surge", text: (n) => `Surge ${n} times in one run`, targets: [3, 4, 6, 8] },
-  { id: "km", text: (n) => `Surf ${n} km in one run`, targets: [3, 4, 6, 8] },
+  { id: "km", text: (n) => `Ride ${n} km in one run`, targets: [3, 4, 6, 8] },
   { id: "streak", text: (n) => `A streak of ${n} perfect dives`, targets: [8, 12, 16, 22] },
   { id: "tier", text: () => "Reach the Radiant tier", targets: [2, 3, 3, 3] },
   { id: "thread", text: (n) => `Thread ${n} split rings`, targets: [2, 3, 4, 6] },
   { id: "doubleFlip", text: (n) => (n > 1 ? `Land ${n} double backflips` : "Land a double backflip"), targets: [1, 2, 3, 4] },
   { id: "surgeRing", text: (n) => `Catch ${n} rings during Surges`, targets: [3, 5, 7, 10] },
-  { id: "plunge", text: (n) => `Plunge into the abyss ${n} times`, targets: [4, 6, 8, 11] },
+  { id: "plunge", text: (n) => `Dive under the sand ${n} times`, targets: [4, 6, 8, 11] },
   { id: "rail", text: (n) => (n > 1 ? `Grind ${n} sky-rails` : "Grind a sky-rail"), targets: [1, 2, 3, 4] },
-  { id: "whirl", text: (n) => (n > 1 ? `Ride ${n} whirlpools` : "Ride a whirlpool"), targets: [1, 2, 3, 4] },
+  { id: "whirl", text: (n) => (n > 1 ? `Ride ${n} sand vortices` : "Ride a sand vortex"), targets: [1, 2, 3, 4] },
   { id: "bless", text: (n) => (n > 1 ? `Earn ${n} Spirit Blessings` : "Earn a Spirit Blessing"), targets: [1, 1, 2, 3] },
-  { id: "storm", text: (n) => (n > 1 ? `Ride ${n} thunderhead updrafts` : "Ride a thunderhead updraft"), targets: [1, 2, 3, 4] },
+  { id: "storm", text: (n) => (n > 1 ? `Ride ${n} storm updrafts` : "Ride a storm updraft"), targets: [1, 2, 3, 4] },
 ];
 
 export interface Quest {

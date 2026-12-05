@@ -1,5 +1,5 @@
 import { CANTOS, ROMAN } from "./saga";
-import { GATE_HEIGHT, LEV_EVERY, METEOR_SETTLE, RING_CHUNK, WHIRL_R, gateShut, lagoonAt, railY, spikeUp, BEAT_STEPS, type Rail, type Terrain } from "./terrain";
+import { GATE_HEIGHT, LEV_EVERY, METEOR_SETTLE, RING_CHUNK, WHIRL_R, gateShut, railY, spikeUp, BEAT_STEPS, type Rail, type Terrain } from "./terrain";
 
 /** What the world layer needs from the camera. */
 export interface View {
@@ -20,10 +20,11 @@ function chunks(v: View, fn: (c: number) => void): void {
 
 /** Light rippling across the underside of the surface: strong when you're under, faint otherwise. */
 export function caustics(v: View, t: Terrain, time: number, under: boolean): void {
+  if (!under) return;
   const { ctx } = v;
-  const a = under ? 0.22 : 0.06;
+  const a = under ? 0.16 : 0;
   ctx.globalCompositeOperation = "lighter";
-  ctx.strokeStyle = `rgba(170,240,255,${a})`;
+  ctx.strokeStyle = `rgba(255,196,130,${a})`;
   ctx.lineWidth = 2;
   for (let band = 0; band < 5; band++) {
     ctx.beginPath();
@@ -191,52 +192,6 @@ const hash = (n: number) => {
   const x = Math.sin(n * 91.7 + 17.3) * 43758.5453;
   return x - Math.floor(x);
 };
-
-/** Buoys bobbing on the swell with a blinking lamp, one or two per chunk, placed by hash. */
-export function props(v: View, t: Terrain, time: number): void {
-  const { ctx } = v;
-  chunks(v, (c) => {
-    const n = hash(c) < 0.55 ? 1 : 0;
-    for (let i = 0; i < n; i++) {
-      const wx = c * RING_CHUNK + 300 + hash(c * 3 + i) * 1400;
-      const x = v.sx(wx);
-      if (x < -30 || x > v.w + 30) continue;
-      const k = t.slope(wx);
-      const y = v.sy(t.height(wx)) + Math.sin(time * 2 + wx) * 2;
-      const s = Math.max(0.5, v.scale);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(-Math.atan(k) * 0.8 + Math.sin(time * 1.6 + wx) * 0.12);
-      ctx.fillStyle = "#1a1424";
-      ctx.beginPath();
-      ctx.moveTo(-9 * s, 0);
-      ctx.lineTo(9 * s, 0);
-      ctx.lineTo(5 * s, -14 * s);
-      ctx.lineTo(-5 * s, -14 * s);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#c2203a";
-      ctx.fillRect(-5 * s, -10 * s, 10 * s, 3 * s);
-      ctx.fillStyle = "#1a1424";
-      ctx.fillRect(-1.2 * s, -26 * s, 2.4 * s, 12 * s);
-      const on = Math.sin(time * 3 + wx) > 0.2;
-      if (on) {
-        ctx.globalCompositeOperation = "lighter";
-        const g = ctx.createRadialGradient(0, -28 * s, 0, 0, -28 * s, 16 * s);
-        g.addColorStop(0, "rgba(255,210,120,0.9)");
-        g.addColorStop(1, "rgba(255,210,120,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(-16 * s, -44 * s, 32 * s, 32 * s);
-        ctx.globalCompositeOperation = "source-over";
-      }
-      ctx.fillStyle = on ? "#ffe2a0" : "#5a4a3a";
-      ctx.beginPath();
-      ctx.arc(0, -28 * s, 2.6 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  });
-}
 
 /** A loose flock of birds crossing the sky now and then; ink-dark in daylight, pale at night. */
 export function birds(v: View, time: number, dark: boolean): void {
@@ -426,7 +381,7 @@ export function pod(v: View, t: Terrain, spiritX: number, time: number, a: numbe
     const edge = Math.min(u, 1 - u);
     if (edge < 0.2) {
       const k = edge / 0.2;
-      ctx.strokeStyle = `rgba(210,240,255,${a * (1 - k) * 0.7})`;
+      ctx.strokeStyle = `rgba(255,226,180,${a * (1 - k) * 0.7})`;
       ctx.lineWidth = Math.max(1, 2 * s);
       ctx.beginPath();
       ctx.ellipse(sx, v.sy(surface) + 2, (26 + k * 46) * s, (5 + k * 8) * s, 0, 0, Math.PI * 2);
@@ -438,42 +393,11 @@ export function pod(v: View, t: Terrain, spiritX: number, time: number, a: numbe
     ctx.rotate(-ang);
     ctx.globalAlpha = fade;
     ctx.scale(s, s);
-    ctx.beginPath();
-    ctx.moveTo(52, 2); // beak
-    ctx.quadraticCurveTo(40, -3, 30, -12);
-    ctx.quadraticCurveTo(6, -22, -22, -14); // back
-    ctx.quadraticCurveTo(-44, -8, -58, -2); // tail stock
-    ctx.lineTo(-76, -16); // fluke
-    ctx.quadraticCurveTo(-68, -3, -66, 1);
-    ctx.quadraticCurveTo(-68, 5, -76, 16);
-    ctx.lineTo(-58, 3);
-    ctx.quadraticCurveTo(-30, 14, 0, 16); // belly
-    ctx.quadraticCurveTo(28, 14, 42, 6);
-    ctx.closePath();
-    ctx.fillStyle = "#2a6f93";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "rgba(215,248,255,0.95)";
+    ctx.fillStyle = "#3a2420";
+    ctx.strokeStyle = "rgba(255,226,180,0.9)";
+    ctx.lineWidth = 1.6;
+    craft(ctx, time, i * 2);
     ctx.stroke();
-    // Dorsal and pectoral fins.
-    ctx.fillStyle = "#347fa6";
-    ctx.beginPath();
-    ctx.moveTo(-4, -19);
-    ctx.lineTo(-20, -36);
-    ctx.lineTo(-26, -13);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(14, 10);
-    ctx.lineTo(0, 28);
-    ctx.lineTo(-4, 11);
-    ctx.closePath();
-    ctx.fill();
-    // Eye.
-    ctx.fillStyle = "rgba(220,245,255,0.9)";
-    ctx.beginPath();
-    ctx.arc(32, -3, 1.8, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -794,109 +718,55 @@ export function perched(v: View, t: Terrain, perch: Map<number, number>, spiritX
   if (perch.size > 40) for (const k of perch.keys()) if (k * RING_CHUNK < spiritX - 9000) perch.delete(k);
 }
 
-const FISH = 9;
+/** An ornithopter in side view, nose to +x, wings beating. Drawn in the current transform. */
+function craft(ctx: CanvasRenderingContext2D, time: number, phase: number): void {
+  const flap = Math.sin(time * 14 + phase);
+  for (const [wx, len] of [[10, 46], [-14, 38]] as const) {
+    ctx.save();
+    ctx.translate(wx, -5);
+    ctx.rotate(-0.35 + flap * 0.55);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-6, -len);
+    ctx.lineTo(8, -len * 0.84);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.moveTo(40, 0);
+  ctx.quadraticCurveTo(10, -9, -34, -3);
+  ctx.lineTo(-58, -6);
+  ctx.lineTo(-58, -2);
+  ctx.quadraticCurveTo(-30, 8, 10, 8);
+  ctx.quadraticCurveTo(30, 7, 40, 0);
+  ctx.closePath();
+  ctx.fill();
+}
 
-/**
- * Things that live in the water and on it: jellyfish pulsing in the deep, schools of glowing
- * fish that dart away from you, and paper lanterns bobbing on the swells. Placed from the chunk
- * number alone, so the same wave always has the same creatures in the same places.
- */
-export function life(v: View, t: Terrain, spiritX: number, spiritY: number, time: number, night: number): void {
+/** Far ornithopters crossing the sky now and then: dark shapes, a small warm light at night. */
+export function life(v: View, t: Terrain, time: number, night: number): void {
   const { ctx } = v;
-  const from = Math.max(1, Math.floor(v.wx(-250) / RING_CHUNK) - 1);
-  const to = Math.floor(v.wx(v.w + 250) / RING_CHUNK) + 1;
-  const s = Math.max(0.55, v.scale);
+  const from = Math.max(1, Math.floor(v.wx(-300) / RING_CHUNK) - 2);
+  const to = Math.floor(v.wx(v.w + 300) / RING_CHUNK) + 2;
+  const s = Math.max(0.5, v.scale) * 0.5;
   for (let c = from; c <= to; c++) {
-    const lagoon = lagoonAt(c * RING_CHUNK);
-    // Jellyfish: a pulsing bell and trailing tentacles.
-    if (lh(c * 13 + 3) < 0.75) {
-      const x = c * RING_CHUNK + lh(c * 13 + 4) * RING_CHUNK + Math.sin(time * 0.2 + c) * 60;
-      const y = t.height(x) - 95 - lh(c * 13 + 5) * 210 + Math.sin(time * 0.5 + c * 2) * 14;
-      const sx = v.sx(x);
-      const sy = v.sy(y);
-      if (sx > -80 && sx < v.w + 80) {
-        const pulse = 0.5 + 0.5 * Math.sin(time * 1.7 + c);
-        const r = (15 + pulse * 4) * s;
-        ctx.globalCompositeOperation = "lighter";
-        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 3);
-        g.addColorStop(0, `rgba(214,160,255,${0.35 + 0.15 * night})`);
-        g.addColorStop(1, "rgba(214,160,255,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(sx - r * 3, sy - r * 3, r * 6, r * 6);
-        ctx.fillStyle = "rgba(225,190,255,0.55)";
-        ctx.beginPath();
-        ctx.ellipse(sx, sy, r, r * (0.6 + 0.25 * (1 - pulse)), 0, Math.PI, 0);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(225,190,255,0.4)";
-        ctx.lineWidth = Math.max(1, 1.4 * s);
-        for (let k = -2; k <= 2; k++) {
-          ctx.beginPath();
-          ctx.moveTo(sx + k * r * 0.4, sy);
-          ctx.quadraticCurveTo(sx + k * r * 0.5 + Math.sin(time * 2 + k) * 5 * s, sy + r * 1.2, sx + k * r * 0.35 + Math.sin(time * 1.6 + k * 2) * 7 * s, sy + r * 2.3);
-          ctx.stroke();
-        }
-        ctx.globalCompositeOperation = "source-over";
-      }
-    }
-    // A school of small glowing fish. Each swims its own loop and is pushed away from the spirit.
-    if (lh(c * 13 + 6) < 0.8) {
-      const cx = c * RING_CHUNK + lh(c * 13 + 7) * RING_CHUNK + Math.sin(time * 0.3 + c) * 130;
-      const cy = t.height(cx) - 60 - lh(c * 13 + 8) * 170;
+    if (lh(c * 13 + 3) > 0.3) continue;
+    const x = c * RING_CHUNK + ((lh(c * 13 + 4) * RING_CHUNK + time * 55) % RING_CHUNK);
+    const y = t.height(x) + 560 + lh(c * 13 + 5) * 520 + Math.sin(time * 0.4 + c) * 20;
+    const sx = v.sx(x);
+    if (sx < -120 || sx > v.w + 120) continue;
+    ctx.save();
+    ctx.translate(sx, v.sy(y));
+    ctx.scale(s, s);
+    ctx.fillStyle = "rgba(48,28,26,0.78)";
+    craft(ctx, time, c);
+    if (night > 0.15) {
       ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = `rgba(120,255,230,${0.55 + 0.3 * night})`;
-      for (let i = 0; i < FISH; i++) {
-        const a = time * (0.7 + (i % 3) * 0.15) + i * 0.9 + c;
-        let fx = cx + Math.cos(a) * (40 + (i % 4) * 14);
-        let fy = cy + Math.sin(a * 1.3) * (22 + (i % 3) * 8);
-        const dx = fx - spiritX;
-        const dy = fy - spiritY;
-        const d = Math.hypot(dx, dy) || 1;
-        if (d < 300) {
-          const push = (1 - d / 300) * (1 - d / 300) * 260;
-          fx += (dx / d) * push;
-          fy += (dy / d) * push;
-        }
-        const sx = v.sx(fx);
-        if (sx < -30 || sx > v.w + 30) continue;
-        const sy = v.sy(fy);
-        const heading = Math.atan2(-Math.cos(a * 1.3) * 0.3, -Math.sin(a));
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(heading);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 5 * s, 2 * s, 0, 0, Math.PI * 2);
-        ctx.moveTo(-4 * s, 0);
-        ctx.lineTo(-8 * s, -2.4 * s);
-        ctx.lineTo(-8 * s, 2.4 * s);
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = `rgba(255,200,130,${0.8 * night})`;
+      ctx.fillRect(34, 0, 5, 3);
     }
-    // Lanterns bobbing on the swells, more of them in a lagoon.
-    if (lagoon || lh(c * 13 + 9) < 0.45) {
-      const count = lagoon ? 3 : 1;
-      for (let i = 0; i < count; i++) {
-        const x = c * RING_CHUNK + lh(c * 13 + 10 + i) * RING_CHUNK;
-        const sx = v.sx(x);
-        if (sx < -40 || sx > v.w + 40) continue;
-        const y = t.height(x) + 7 + Math.sin(time * 1.4 + c + i * 2) * 5;
-        const sy = v.sy(y);
-        const flick = 0.8 + 0.2 * Math.sin(time * 7 + c + i);
-        ctx.globalCompositeOperation = "lighter";
-        const g = ctx.createRadialGradient(sx, sy - 6 * s, 0, sx, sy - 6 * s, 26 * s);
-        g.addColorStop(0, `rgba(255,196,120,${0.5 * flick * (0.5 + 0.5 * night)})`);
-        g.addColorStop(1, "rgba(255,160,80,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(sx - 26 * s, sy - 32 * s, 52 * s, 52 * s);
-        ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = "rgba(255,226,170,0.95)";
-        ctx.fillRect(sx - 4 * s, sy - 11 * s, 8 * s, 10 * s);
-        ctx.fillStyle = "rgba(60,30,20,0.85)";
-        ctx.fillRect(sx - 5 * s, sy - 12 * s, 10 * s, 2 * s);
-        ctx.fillRect(sx - 5 * s, sy - 2 * s, 10 * s, 2 * s);
-      }
-    }
+    ctx.restore();
   }
 }
 
@@ -908,7 +778,7 @@ const RAIL_BANDS = [
   [2.4, 0.9],
 ] as const;
 
-/** Sky-rails: shimmering aurora ribbons high above the waves. The one being ground burns brighter. */
+/** Sky-rails: shimmering ribbons of light high above the dunes. The one being ground burns brighter. */
 export function rails(v: View, t: Terrain, time: number, active: Rail | null): void {
   const { ctx } = v;
   const s = Math.max(0.6, v.scale);
@@ -978,12 +848,12 @@ export function shrines(v: View, t: Terrain, time: number, chainId: number, chai
       ctx.translate(sx, sy);
       ctx.globalCompositeOperation = "lighter";
       const hg = ctx.createRadialGradient(0, 0, hw * 0.2, 0, 0, hw * 2.2);
-      hg.addColorStop(0, `rgba(255,120,70,${0.2 * glow})`);
-      hg.addColorStop(1, "rgba(255,120,70,0)");
+      hg.addColorStop(0, `rgba(255,170,90,${0.2 * glow})`);
+      hg.addColorStop(1, "rgba(255,170,90,0)");
       ctx.fillStyle = hg;
       ctx.fillRect(-hw * 2.2, -hw * 2.2, hw * 4.4, hw * 4.4);
       ctx.globalCompositeOperation = "source-over";
-      ctx.strokeStyle = bless > 0 ? "rgb(255,214,120)" : "rgb(232,70,52)";
+      ctx.strokeStyle = bless > 0 ? "rgb(255,222,140)" : "rgb(206,128,72)";
       ctx.lineCap = "round";
       ctx.lineWidth = 7 * s;
       ctx.beginPath();
@@ -1056,13 +926,13 @@ export function thunderheads(v: View, t: Terrain, time: number, flashes: boolean
       const sy = v.sy(cl.y);
       const r = cl.r * v.scale;
       if (sx < -r * 2 || sx > v.w + r * 2) continue;
-      ctx.fillStyle = "rgba(34,38,70,0.92)";
+      ctx.fillStyle = "rgba(70,44,34,0.9)";
       for (const [dx, dy, k] of BLOBS) {
         ctx.beginPath();
         ctx.arc(sx + dx * r, sy - dy * r * 0.7, r * 0.62 * k, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = "rgba(78,86,132,0.45)";
+      ctx.fillStyle = "rgba(150,102,70,0.4)";
       for (const [dx, dy, k] of BLOBS) {
         ctx.beginPath();
         ctx.arc(sx + dx * r, sy - dy * r * 0.7 - r * 0.12, r * 0.4 * k, 0, Math.PI * 2);
@@ -1072,8 +942,8 @@ export function thunderheads(v: View, t: Terrain, time: number, flashes: boolean
       const flash = ph < 0.12 ? 1 - ph / 0.12 : 0;
       ctx.globalCompositeOperation = "lighter";
       const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-      glow.addColorStop(0, `rgba(190,200,255,${0.1 + 0.08 * Math.sin(time * 3 + cl.x) + (flashes ? 0.45 * flash : 0.05)})`);
-      glow.addColorStop(1, "rgba(120,140,255,0)");
+      glow.addColorStop(0, `rgba(255,200,150,${0.1 + 0.08 * Math.sin(time * 3 + cl.x) + (flashes ? 0.45 * flash : 0.05)})`);
+      glow.addColorStop(1, "rgba(255,150,100,0)");
       ctx.fillStyle = glow;
       ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
       if (flashes && flash > 0) {
@@ -1111,6 +981,7 @@ export function leviathan(v: View, t: Terrain, time: number): void {
     const x0 = c - 1700;
     const x1 = c + 1700;
     const taper = (x: number) => Math.exp(-(((x - c) / 1500) ** 2));
+    // The worm's back rises out of the dune.
     ctx.beginPath();
     for (let x = x0; x <= x1; x += 60) {
       if (x === x0) ctx.moveTo(v.sx(x), v.sy(t.height(x)) + 2);
@@ -1118,60 +989,64 @@ export function leviathan(v: View, t: Terrain, time: number): void {
     }
     for (let x = x1; x >= x0; x -= 60) ctx.lineTo(v.sx(x), v.sy(t.height(x) - 150 * taper(x)));
     ctx.closePath();
-    ctx.fillStyle = "rgba(12,52,60,0.94)";
+    ctx.fillStyle = "rgba(92,50,38,0.96)";
     ctx.fill();
-    // Scales along the back.
-    ctx.strokeStyle = "rgba(120,230,205,0.25)";
-    ctx.lineWidth = Math.max(1, 1.4 * s);
-    for (let row = 0; row < 2; row++) {
-      for (let x = x0 + (row ? 30 : 0); x <= x1; x += 60) {
-        ctx.beginPath();
-        ctx.arc(v.sx(x), v.sy(t.height(x) - 28 * row * taper(x)), 15 * s, 0.1, Math.PI - 0.1);
-        ctx.stroke();
-      }
-    }
-    // Spines along the ridge.
-    for (let x = c - 1300; x <= c + 1300; x += 95) {
-      const hgt = (30 + 22 * lh(x * 0.013)) * taper(x) + 10;
+    // Ring after ring, the way the body is built.
+    ctx.strokeStyle = "rgba(255,196,130,0.3)";
+    ctx.lineWidth = Math.max(1, 1.6 * s);
+    for (let x = x0 + 40; x <= x1; x += 70) {
+      const k = taper(x);
+      if (k < 0.03) continue;
       const sx = v.sx(x);
-      const sy = v.sy(t.height(x));
-      ctx.fillStyle = "rgba(18,78,86,0.96)";
-      ctx.strokeStyle = "rgba(120,255,220,0.5)";
       ctx.beginPath();
-      ctx.moveTo(sx - 14 * s, sy + 2);
-      ctx.lineTo(sx + 4 * s, sy - hgt * s);
-      ctx.lineTo(sx + 16 * s, sy + 2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(sx, v.sy(t.height(x)) + 2);
+      ctx.quadraticCurveTo(sx + 12 * s, v.sy(t.height(x) - 75 * k), sx, v.sy(t.height(x) - 150 * k));
       ctx.stroke();
     }
-    // The head, watching from beyond the runes, and its glowing eye.
+    // The head: an upright mouth ringed with teeth, looking back along the way you came.
     const hx = v.sx(c + 1800);
     const hy = v.sy(t.height(c + 1800));
-    ctx.fillStyle = "rgba(12,52,60,0.96)";
+    const rx = 70 * s;
+    const ry = 150 * s;
+    const my = hy - ry * 0.92;
+    ctx.fillStyle = "rgba(92,50,38,0.97)";
     ctx.beginPath();
-    ctx.moveTo(hx - 150 * s, hy + 4 * s);
-    ctx.quadraticCurveTo(hx - 120 * s, hy - 170 * s, hx + 20 * s, hy - 200 * s);
-    ctx.quadraticCurveTo(hx + 150 * s, hy - 215 * s, hx + 250 * s, hy - 120 * s);
-    ctx.lineTo(hx + 150 * s, hy - 96 * s);
-    ctx.quadraticCurveTo(hx + 190 * s, hy - 60 * s, hx + 130 * s, hy - 30 * s);
-    ctx.lineTo(hx + 20 * s, hy + 4 * s);
+    ctx.moveTo(hx - rx * 1.5, hy + 4 * s);
+    ctx.quadraticCurveTo(hx - rx * 1.6, my - ry * 0.4, hx, my - ry * 1.15);
+    ctx.quadraticCurveTo(hx + rx * 1.6, my - ry * 0.4, hx + rx * 1.5, hy + 4 * s);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = "rgba(120,255,220,0.45)";
-    ctx.lineWidth = Math.max(1, 2 * s);
-    ctx.stroke();
+    ctx.fillStyle = "rgba(24,10,10,0.96)";
+    ctx.beginPath();
+    ctx.ellipse(hx - rx * 0.2, my, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,226,180,0.9)";
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const px = hx - rx * 0.2 + Math.cos(a) * rx;
+      const py = my + Math.sin(a) * ry;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(a + Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(-9 * s, 0);
+      ctx.lineTo(0, -(26 + 8 * Math.sin(i * 2.3)) * s);
+      ctx.lineTo(9 * s, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.globalCompositeOperation = "lighter";
-    const eg = ctx.createRadialGradient(hx + 70 * s, hy - 150 * s, 0, hx + 70 * s, hy - 150 * s, 40 * s);
-    eg.addColorStop(0, `rgba(255,210,100,${0.8 + 0.2 * Math.sin(time * 2)})`);
-    eg.addColorStop(1, "rgba(255,160,60,0)");
+    const eg = ctx.createRadialGradient(hx - rx * 0.2, my, 0, hx - rx * 0.2, my, ry * 0.8);
+    eg.addColorStop(0, `rgba(255,150,70,${0.45 + 0.15 * Math.sin(time * 2)})`);
+    eg.addColorStop(1, "rgba(255,120,50,0)");
     ctx.fillStyle = eg;
-    ctx.fillRect(hx + 30 * s, hy - 190 * s, 80 * s, 80 * s);
+    ctx.fillRect(hx - rx * 0.2 - ry, my - ry, ry * 2, ry * 2);
     ctx.globalCompositeOperation = "source-over";
   }
 }
 
-/** Colossal serpent shapes gliding far behind the playable wave, barely there. */
+/** Colossal worm shapes gliding far behind the playable dunes, barely there. */
 export function deepLife(v: View, camX: number, time: number, tint: [number, number, number]): void {
   const { ctx } = v;
   const SLOT = 7000;

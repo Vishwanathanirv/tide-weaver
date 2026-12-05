@@ -37,7 +37,7 @@ describe("the Voyage", () => {
   it("says where it quotes and where it only follows an old story", () => {
     for (const c of CANTOS) {
       const after = c.source.startsWith("after ");
-      expect(after || /^[A-Z][a-z]+, /.test(c.source)).toBe(true);
+      expect(after || /^[A-Z][A-Za-z]+, /.test(c.source)).toBe(true);
     }
   });
 

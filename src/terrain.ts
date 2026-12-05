@@ -119,13 +119,13 @@ export const LEV_W = 620;
 export const RUNE_OFFSET = 1100;
 
 /** Four kinds of shore, each with its own instrument. */
-export const ZONES = ["Harp Shallows", "Glass Reef", "Reed Marsh", "Deep Strings"] as const;
+export const ZONES = ["Harp Dunes", "Glass Flats", "Reed Wells", "Deep Strings"] as const;
 export const ZONE_LENGTH = 6000;
 export const RING_CHUNK = 2000;
 export const KM_UNITS = 10000;
 /** One beat at 88 BPM, in 60 Hz physics steps. */
 export const BEAT_STEPS = 41;
-export const BIOMES = ["Twilight Shallows", "Mirage Straits", "Obsidian Storm"] as const;
+export const BIOMES = ["The Dune Sea", "The Mirage Flats", "The Glass Storm"] as const;
 /** Spikes, gates and collapses never appear before this x. */
 export const OPENING_SAFE = 2500;
 export const GATE_HEIGHT = 300;

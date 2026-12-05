@@ -4,9 +4,9 @@ import { PROGRESSION, cutoffFor, stemLevels } from "../src/harmony";
 const base = { speed: 0, mult: 1, strato: 0, air: 0, depth: 0, live: true };
 
 describe("harmonic bed", () => {
-  it("stays inside D Lydian (D E F# G# A B C#)", () => {
-    const lydian = new Set([2, 4, 6, 8, 9, 11, 1]);
-    for (const chord of PROGRESSION) for (const n of chord) expect(lydian.has(n % 12)).toBe(true);
+  it("stays inside D natural minor (D E F G A Bb C)", () => {
+    const minor = new Set([2, 4, 5, 7, 9, 10, 0]);
+    for (const chord of PROGRESSION) for (const n of chord) expect(minor.has(n % 12)).toBe(true);
     expect(PROGRESSION).toHaveLength(4);
   });
   it("only the base plays at rest", () => {

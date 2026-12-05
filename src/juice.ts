@@ -6,7 +6,7 @@ import type { StepEvents } from "./physics";
  * Hit-stop pauses real time for a few milliseconds; the physics still runs the same fixed steps
  * in the same order afterwards, so a seed and an input sequence always give the same run.
  * Callouts are short reactions to how a move went: "clean" for a dead-centre ring or a razor
- * perfect, "inches" for a near miss, "skill issue" for a belly flop.
+ * perfect, "inches" for a near miss, "rough" for a belly flop.
  */
 
 export type CalloutKind = "clean" | "inches" | "skill" | "lock";
@@ -69,7 +69,7 @@ export class Juice {
     if (ev.landing === "perfect" && ev.landMiss < RAZOR && this.ready("clean", clock)) return { text: "clean", kind: "clean", big: false };
     if (ev.landing === "good" && ev.landMiss < INCHES_WINDOW && ev.landMiss >= PERFECT_WINDOW && this.ready("inches", clock)) return { text: "inches", kind: "inches", big: false };
     if (ev.nearMiss && this.ready("inches", clock)) return { text: "inches", kind: "inches", big: false };
-    if (ev.landing === "rough" && this.ready("skill", clock)) return { text: "skill issue", kind: "skill", big: false };
+    if (ev.landing === "rough" && this.ready("skill", clock)) return { text: "rough", kind: "skill", big: false };
     return null;
   }
 }

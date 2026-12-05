@@ -124,8 +124,8 @@ describe("save vault", () => {
 });
 
 describe("music", () => {
-  it("maps every degree into D major pentatonic", () => {
-    const allowed = new Set([2, 4, 6, 9, 11]); // D E F# A B as pitch classes
+  it("maps every degree into D minor pentatonic", () => {
+    const allowed = new Set([2, 5, 7, 9, 0]); // D F G A C as pitch classes
     for (let d = 0; d <= 14; d++) expect(allowed.has(degreeToMidi(d) % 12)).toBe(true);
   });
 });

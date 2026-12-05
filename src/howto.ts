@@ -25,7 +25,7 @@ export function howToHtml(touch = true): string {
   return `
     <h2 id="panel-title">How to play</h2>
     <svg class="howto-art" viewBox="0 0 320 110" role="img" aria-label="A spirit dives down a slope while held, lets go at the bottom and flies off the crest">
-      <path d="${WAVE} L330 110 L0 110Z" fill="rgba(120,150,255,0.14)"/>
+      <path d="${WAVE} L330 110 L0 110Z" fill="rgba(255,170,90,0.2)"/>
       <path d="${WAVE}" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2.4" stroke-linecap="round"/>
       <circle r="6" fill="#ffe7a8"><animateMotion dur="6s" repeatCount="indefinite" path="${WAVE}"/></circle>
       <g opacity="0">${fade("0;0.14;0.18;0.48;0.52;1", "0;0;1;1;0;0")}<circle cx="110" cy="38" r="15" fill="none" stroke="#ff9f6b" stroke-width="2.4"/><text x="110" y="42" text-anchor="middle" font-size="10" font-weight="700" fill="#ff9f6b">HOLD</text></g>

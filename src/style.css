@@ -1,7 +1,7 @@
 :root {
   --ink: #fdf8ee;
   --soft: rgba(253, 248, 238, 0.66);
-  --glass: rgba(14, 16, 40, 0.42);
+  --glass: rgba(38, 22, 16, 0.5);
   --line: rgba(255, 255, 255, 0.16);
   --warm: #ffd39a;
   --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
@@ -18,7 +18,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0b0d22;
+  background: #1a0f0c;
   color: var(--ink);
   font-family: var(--round);
   -webkit-tap-highlight-color: transparent;
@@ -169,7 +169,7 @@ a:focus-visible {
   transform: translate(-50%, -8px);
   padding: 9px 16px;
   border-radius: 999px;
-  background: rgba(10, 12, 30, 0.72);
+  background: rgba(34, 18, 12, 0.76);
   border: 1px solid var(--line);
   font-size: 14px;
   font-weight: 600;
@@ -202,7 +202,7 @@ a:focus-visible {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(6, 7, 20, 0.45);
+  background: rgba(20, 10, 6, 0.5);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   pointer-events: auto;
@@ -225,7 +225,7 @@ a:focus-visible {
   overflow-y: auto;
   padding: 26px 24px 22px;
   border-radius: 26px;
-  background: linear-gradient(160deg, rgba(36, 31, 82, 0.92), rgba(14, 16, 40, 0.94));
+  background: linear-gradient(160deg, rgba(74, 44, 30, 0.94), rgba(34, 18, 12, 0.96));
   border: 1px solid var(--line);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
   user-select: text;
@@ -347,7 +347,7 @@ a:focus-visible {
 }
 
 .sw-ember { background: radial-gradient(circle at 35% 35%, #ffd59a, #ff5a2e); }
-.sw-tide { background: radial-gradient(circle at 35% 35%, #3ee6d0, #2d6bff); }
+.sw-tide { background: radial-gradient(circle at 35% 35%, #ffd9a0, #c8683a); }
 .sw-moth { background: radial-gradient(circle at 35% 35%, #fbf6e8, #bfb39a); }
 .sw-comet { background: radial-gradient(circle at 35% 35%, #ffffff, #6fa8ff); }
 .sw-lotus { background: radial-gradient(circle at 35% 35%, #ffe3f2, #ff6fbf); }
@@ -463,7 +463,7 @@ a:focus-visible {
     transform: translateX(-50%) translateY(-4px);
     padding: 5px 9px;
     border-radius: 8px;
-    background: rgba(10, 12, 30, 0.85);
+    background: rgba(34, 18, 12, 0.88);
     border: 1px solid var(--line);
     font: 600 12px var(--round);
     white-space: nowrap;
@@ -792,7 +792,7 @@ kbd {
   padding: 0 18px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: rgba(10, 12, 30, 0.35);
+  background: rgba(34, 18, 12, 0.4);
   color: var(--ink);
   font: 600 14px var(--round);
   cursor: pointer;
@@ -1141,4 +1141,20 @@ kbd {
     transition: opacity 0.2s;
     transform: translate(-50%, 0);
   }
+}
+
+/* A clean HUD: the score, the light, the multiplier and the one ask. Goals live in the pause menu. */
+.mark,
+.best,
+.goalbar {
+  display: none;
+}
+
+/* The title keeps one line of words. Everything else waits behind More. */
+.pills:not(.open) button:not(.more) {
+  display: none;
+}
+
+.pills .more {
+  min-width: 96px;
 }

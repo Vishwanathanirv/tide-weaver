@@ -60,6 +60,6 @@ describe("motif", () => {
 
   it("rises to D5 and settles on A4", () => {
     const midi = MOTIF.map(([d]) => degreeToMidi(d));
-    expect(midi).toEqual([66, 69, 74, 71, 69]);
+    expect(midi).toEqual([67, 69, 74, 72, 69]);
   });
 });
