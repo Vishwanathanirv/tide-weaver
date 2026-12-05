@@ -634,6 +634,15 @@ function syncLegend(): void {
 
 // ---------------------------------------------------------------- lens and view
 
+let aberT = 0;
+/** A 2 to 4 px colour fringe for a moment, on a big impact. */
+function aberrate(): void {
+  if (save.reducedMotion) return;
+  document.body.classList.add("cab");
+  window.clearTimeout(aberT);
+  aberT = window.setTimeout(() => document.body.classList.remove("cab"), 140);
+}
+
 const LENSES = ["natural", "noir", "neon", "storybook", "vhs"] as const;
 const VIEWS: Record<string, number> = { chase: 1, close: 1.3, epic: 0.72 };
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -711,6 +720,8 @@ if (import.meta.env.DEV) (window as unknown as { __tw: unknown }).__tw = {
     holding,
     // The Voyage's state, and a way to bump a counter, for checking relics and whispers in the browser.
     saga: () => ({ canto: cantoNow, best: cantoBest, relics: [...save.saga.relics], bank: save.bank, events: [...sagaEvents], whispered: [...whispered] }),
+    // Plants a bloom behind the spirit, to look at it.
+    bloom: (back = 250) => renderer.bloom(spirit.x - back),
     bump: (k: Counter, n = 1) => {
       counters[k] += n;
     },
@@ -1907,6 +1918,7 @@ function tick(dt: number): void {
   if (ev.rune) {
     score.rune();
     renderer.showBanner("Through the runes · +2,000");
+    aberrate();
     renderer.kick(0.8);
     renderer.punchIn(0.1);
     renderer.fx.burst(ev.ringX, ev.ringY, 90, 700, [255, 214, 120], 0, 1.4);
@@ -2032,6 +2044,7 @@ function tick(dt: number): void {
   }
   if (ev.breach) {
     addTrick("Sand Burst", 500);
+    aberrate();
     buzz([15, 30, 25]);
     score.note(11, 1, 0.9);
     score.note(14, 1, 0.7, 1);
@@ -2040,6 +2053,7 @@ function tick(dt: number): void {
     spoutT = 0.55;
     spoutX = spirit.x;
   }
+  if (ev.landing === "perfect") renderer.bloom(spirit.x);
   if (ev.landing === "perfect" || ev.landing === "good") {
     if (chain.length) {
       const bonus = Math.round(chainPts * (1 + 0.25 * (chain.length - 1)) * run.mult);
@@ -2087,6 +2101,7 @@ function tick(dt: number): void {
     renderer.shatter(spirit.x, spirit.y, [255, 210, 160]);
     score.splash();
     renderer.callout("rough", "skill", spirit.x, spirit.y, true);
+    aberrate();
     renderer.swing(0.07);
     recordBest();
     const why = ev.crash === "spike" ? "on a crystal spike" : ev.crash === "gate" ? "into a stone gate" : "landing upside down";

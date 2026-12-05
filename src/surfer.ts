@@ -35,6 +35,26 @@ export class Surfer {
     this.ready = false;
   }
 
+  /** A rounded, tapered limb between two points, filled with the current fill style. */
+  private limb(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: number, by: number, w0: number, w1: number): void {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const d = Math.hypot(dx, dy) || 1;
+    const nx = -dy / d;
+    const ny = dx / d;
+    ctx.beginPath();
+    ctx.moveTo(ax + (nx * w0) / 2, ay + (ny * w0) / 2);
+    ctx.lineTo(bx + (nx * w1) / 2, by + (ny * w1) / 2);
+    ctx.lineTo(bx - (nx * w1) / 2, by - (ny * w1) / 2);
+    ctx.lineTo(ax - (nx * w0) / 2, ay - (ny * w0) / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ax, ay, w0 / 2, 0, Math.PI * 2);
+    ctx.arc(bx, by, w1 / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   /**
    * The board: a real deck with an upturned nose and tail, a lit core strip, and a jet at the tail
    * that burns with speed. Each board id has its own length, thickness and rocker.
@@ -203,17 +223,15 @@ export class Surfer {
     ctx.lineTo((sxn - 3) * s, (shoulder + 1) * s);
     ctx.closePath();
     ctx.fill();
-    // Legs: two-bone IK from fixed boots up to the hip, knees pushed forward.
-    ctx.strokeStyle = "#0c0a14";
-    ctx.lineWidth = 4.2 * s;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    // The body is built from solid, tapered shapes: thighs, shins, boots, a shaped torso, bent arms.
+    const BODY = "#0c0a14";
+    const EDGE = "#1d1830";
+    ctx.fillStyle = BODY;
     const L1 = 8.2 * s;
     const L2 = 8.2 * s;
-    ctx.beginPath();
     for (let k = 0; k < 2; k++) {
       const fx = (k === 0 ? BX : FX) * s;
-      const fy = -1.6 * s;
+      const fy = -2.2 * s;
       const hxx = (hx + (k === 0 ? -2 : 2)) * s;
       const hyy = hip * s;
       let dx = hxx - fx;
@@ -231,32 +249,75 @@ export class Surfer {
       const uy = dy / d;
       const kx = fx + ux * a + uy * hh;
       const ky = fy + uy * a - ux * hh;
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(kx, ky);
-      ctx.lineTo(fx + dx, fy + dy);
+      // The far leg a shade lighter, so two legs read as two.
+      ctx.fillStyle = k === 0 ? EDGE : BODY;
+      this.limb(ctx, fx + dx, fy + dy, kx, ky, 6.2 * s, 4.6 * s);
+      this.limb(ctx, kx, ky, fx, fy, 4.6 * s, 3.4 * s);
+      // Boot: a heel block and a toe cap planted on the deck.
+      ctx.fillStyle = BODY;
+      ctx.beginPath();
+      ctx.moveTo(fx - 3.4 * s, -2.9 * s);
+      ctx.lineTo(fx + 4.4 * s, -2.9 * s);
+      ctx.lineTo(fx + 4.9 * s, -1.0 * s);
+      ctx.lineTo(fx + 3.2 * s, -0.5 * s);
+      ctx.lineTo(fx - 3.6 * s, -0.5 * s);
+      ctx.closePath();
+      ctx.fill();
     }
-    ctx.stroke();
-    // Boots, planted on the deck.
-    ctx.fillStyle = "#0c0a14";
-    ctx.fillRect((BX - 3) * s, -2.6 * s, 6.4 * s, 2.2 * s);
-    ctx.fillRect((FX - 3) * s, -2.6 * s, 6.4 * s, 2.2 * s);
-    // Torso, arms.
-    ctx.lineWidth = 5.4 * s;
+    // Torso: wide at the shoulder, narrow at the waist, leaning with the rider.
+    ctx.fillStyle = BODY;
     ctx.beginPath();
-    ctx.moveTo(hx * s, hip * s);
-    ctx.lineTo(sxn * s, shoulder * s);
-    ctx.stroke();
-    ctx.lineWidth = 3.2 * s;
+    ctx.moveTo((hx - 3.6) * s, (hip + 0.6) * s);
+    ctx.lineTo((hx + 3.4) * s, (hip + 0.6) * s);
+    ctx.quadraticCurveTo((sxn + 3.6) * s, ((hip + shoulder) / 2 + 1) * s, (sxn + 4.6) * s, (shoulder + 1.8) * s);
+    ctx.lineTo((sxn + 2.6) * s, (shoulder - 2.2) * s);
+    ctx.lineTo((sxn - 2.8) * s, (shoulder - 1.8) * s);
+    ctx.quadraticCurveTo((sxn - 4.6) * s, ((hip + shoulder) / 2) * s, (hx - 3.6) * s, (hip + 0.6) * s);
+    ctx.closePath();
+    ctx.fill();
+    // Belt and a chest strap, in the board's colour.
+    ctx.strokeStyle = `rgba(${color},0.8)`;
+    ctx.lineWidth = 1.1 * s;
+    ctx.lineCap = "butt";
     ctx.beginPath();
+    ctx.moveTo((hx - 3.6) * s, (hip + 0.2) * s);
+    ctx.lineTo((hx + 3.4) * s, (hip + 0.2) * s);
+    ctx.moveTo((sxn - 3.2) * s, (shoulder + 3.2) * s);
+    ctx.lineTo((hx + 3) * s, (hip - 1.4) * s);
+    ctx.stroke();
+    ctx.lineCap = "round";
+    // Arms: shoulder, a bent elbow, a gloved hand.
+    const bend = tuck ? 1 : 1 - arms * 0.85;
+    const hand = (ox: number, oy: number, color2: string): void => {
+      const ax = sxn * s;
+      const ay = (shoulder + 2) * s;
+      const bx = ox * s;
+      const by = oy * s;
+      const ex = (ax + bx) / 2;
+      const ey = (ay + by) / 2 + 3.2 * s * bend;
+      ctx.fillStyle = color2;
+      this.limb(ctx, ax, ay, ex, ey, 4.2 * s, 3.4 * s);
+      this.limb(ctx, ex, ey, bx, by, 3.4 * s, 2.8 * s);
+      ctx.fillStyle = "#26203a";
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.1 * s, 0, Math.PI * 2);
+      ctx.fill();
+    };
     if (tuck) {
-      ctx.moveTo(1.5 * s, (shoulder + 2) * s);
-      ctx.lineTo(7 * s, (hip + 2) * s);
+      hand(7, hip + 2, BODY);
     } else {
-      ctx.moveTo(sxn * s, (shoulder + 2) * s);
-      ctx.lineTo((-11 - 6 * arms) * s, (shoulder + 7 - 8 * arms) * s);
-      ctx.moveTo(sxn * s, (shoulder + 2) * s);
-      ctx.lineTo((13 + 6 * arms) * s, (shoulder + 5 - 7 * arms) * s);
+      hand(-11 - 6 * arms, shoulder + 7 - 8 * arms, EDGE);
+      hand(13 + 6 * arms, shoulder + 5 - 7 * arms, BODY);
     }
+    // A shoulder plate with a bright edge: the one hard shape on the silhouette.
+    ctx.fillStyle = "#1a1530";
+    ctx.beginPath();
+    ctx.ellipse((sxn + 0.4) * s, (shoulder + 0.4) * s, 3.6 * s, 2.6 * s, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${color},0.9)`;
+    ctx.lineWidth = 0.9 * s;
+    ctx.beginPath();
+    ctx.ellipse((sxn + 0.4) * s, (shoulder + 0.4) * s, 3.6 * s, 2.6 * s, -0.5, Math.PI * 1.1, Math.PI * 1.9);
     ctx.stroke();
     // Hood: a round cowl with a point swept back.
     ctx.fillStyle = "#0c0a14";

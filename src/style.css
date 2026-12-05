@@ -1216,3 +1216,8 @@ kbd {
     transition: none;
   }
 }
+
+/* A colour fringe for a moment on a big impact. */
+body.cab #game {
+  filter: drop-shadow(3px 0 0 rgba(255, 30, 70, 0.5)) drop-shadow(-3px 0 0 rgba(30, 220, 255, 0.5));
+}

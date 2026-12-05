@@ -330,6 +330,9 @@ export class Renderer {
   private moonX = 0;
   private moonY = 0;
   private zoom = 1;
+  /** Blooms planted by perfect landings: x, age in seconds (negative = unused), seed. */
+  private blooms = new Float32Array(48 * 3).fill(-1);
+  private bloomHead = 0;
   /** The camera view: how close it sits, on top of the speed-driven zoom. */
   private viewK = 1;
   private punch = 0;
@@ -524,6 +527,59 @@ export class Renderer {
   }
 
   /** A quick zoom-in that settles back, for impact. */
+  /** A perfect landing plants a bloom in the ground behind you. */
+  bloom(x: number): void {
+    const i = this.bloomHead;
+    this.bloomHead = (i + 1) % 48;
+    this.blooms[i * 3] = x;
+    this.blooms[i * 3 + 1] = 0;
+    this.blooms[i * 3 + 2] = Math.random() * 10;
+  }
+
+  private bloomLayer(f: FrameState): void {
+    const { ctx } = this;
+    const col = mixPal(f.weights, (p) => p.accent, this.tmp);
+    for (let i = 0; i < 48; i++) {
+      const age = this.blooms[i * 3 + 1];
+      if (age < 0) continue;
+      const x = this.blooms[i * 3];
+      const seed = this.blooms[i * 3 + 2];
+      this.blooms[i * 3 + 1] = age + f.dt;
+      if (age > 90) {
+        this.blooms[i * 3 + 1] = -1;
+        continue;
+      }
+      const sx = this.sx(x);
+      if (sx < -60 || sx > this.w + 60) continue;
+      const gy = this.sy(f.terrain.height(x));
+      const grow = Math.min(1, age / 0.9);
+      const fade = age > 80 ? (90 - age) / 10 : 1;
+      const h = (22 + (seed % 1) * 20) * this.scale * (1 - (1 - grow) * (1 - grow));
+      const sway = Math.sin(f.time * 1.4 + seed) * 3 * this.scale * grow;
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.strokeStyle = css(col, 0.85);
+      ctx.lineWidth = Math.max(1, 1.6 * this.scale);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx, gy + 2);
+      ctx.quadraticCurveTo(sx + sway * 0.4, gy - h * 0.5, sx + sway, gy - h);
+      ctx.moveTo(sx + sway * 0.45, gy - h * 0.55);
+      ctx.lineTo(sx + sway * 0.45 - 6 * this.scale * grow, gy - h * 0.7);
+      ctx.moveTo(sx + sway * 0.45, gy - h * 0.4);
+      ctx.lineTo(sx + sway * 0.45 + 6 * this.scale * grow, gy - h * 0.55);
+      ctx.stroke();
+      ctx.globalCompositeOperation = "lighter";
+      const pulse = 0.75 + 0.25 * Math.sin(f.time * 2.4 + seed);
+      const g = ctx.createRadialGradient(sx + sway, gy - h, 0, sx + sway, gy - h, 14 * this.scale * grow);
+      g.addColorStop(0, css(col, 0.85 * pulse));
+      g.addColorStop(1, css(col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(sx + sway - 14 * this.scale, gy - h - 14 * this.scale, 28 * this.scale, 28 * this.scale);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.globalAlpha = 1;
+  }
+
   setView(k: number): void {
     this.viewK = k;
   }
@@ -694,6 +750,7 @@ export class Renderer {
     meteors(this.view, f.terrain, f.time, f.frame);
     hazards(this.view, f.terrain, f.frame, f.hazardsLive, f.spirit.bless);
     this.fogLayer(f, px, py);
+    this.bloomLayer(f);
     this.hunterLayer(f);
     if (f.bird > 0.02) albatross(this.view, px, py, f.time, f.bird);
     life(this.view, f.terrain, f.time, wt[MOON] + wt[AUR] * 0.9 + wt[TW] * 0.35);
@@ -1361,6 +1418,18 @@ export class Renderer {
     this.look.scarf = f.scarf;
     this.look.surgeReady = f.surgeReady;
     this.look.surgeOn = f.surge;
+    {
+      // The shadow on the ground under a rider in the air: wide and faint when high, tight and dark when low.
+      const gy = this.sy(f.terrain.height(px));
+      const alt = Math.max(0, gy - y);
+      if (!s.under && alt > 6 && alt < 900 * this.scale) {
+        const k = 1 / (1 + alt / (260 * this.scale));
+        ctx.fillStyle = `rgba(10,6,16,${0.34 * k})`;
+        ctx.beginPath();
+        ctx.ellipse(x, gy + 3 * this.scale, 26 * this.scale * (0.6 + 0.8 * k), 4.2 * this.scale * (0.6 + 0.8 * k), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     this.surfer.draw(ctx, x, y, s.angle, size, `${halo[0] | 0},${halo[1] | 0},${halo[2] | 0}`, f.holding && !s.grounded && !s.under, s.grounded, s.under, f.speed, f.dt, f.light, this.look);
     // Diving: chevrons under the spirit show that your press is pulling it down.
     if (f.holding) {
