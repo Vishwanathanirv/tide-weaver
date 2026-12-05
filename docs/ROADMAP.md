@@ -8,6 +8,8 @@ Also built: adaptive ground (a temper of -1, 0 or 1, stored in ghosts, never in 
 
 Per-realm music: one chord progression and brightness per realm, taking over at the next chord.
 
-Next: a campaign of Nights beyond seven, more secrets inside the Hollow.
+Hollow secrets: three Lamps hang high in every Hollow stretch, worth 1,500 flow and counted in the save.
+
+Next: a campaign of Nights beyond seven, more secrets in the other realms.
 
 Ideas for each come from public-domain stories and from how games like Granny build fear out of sound, a simple loop and a pursuer you can hide from. Nothing here copies a character, a line or a map.

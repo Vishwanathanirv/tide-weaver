@@ -23,7 +23,7 @@ import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { temperRun } from "./temper";
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
-import { BOOST_LIFT, gainOf, orbsIn, touches, type Orb } from "./boosts";
+import { gainOf, orbsIn, touches, type Orb } from "./boosts";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
 import { REALMS, realmAt, makeMix } from "./realm";
 import { ODDITIES, landmarkX } from "./world";
@@ -748,10 +748,13 @@ function boostStep(dt: number): void {
   orbsIn(spirit.x - 400, spirit.x + 700, orbBuf);
   for (const o of orbBuf) {
     if (orbsTaken.has(o.slot)) continue;
-    const y = terrain.height(o.x) + BOOST_LIFT;
+    const y = terrain.height(o.x) + o.lift;
     if (!touches(o, y, spirit.x, spirit.y)) continue;
     orbsTaken.add(o.slot);
-    nightRun.boosts++;
+    if (o.kind === "lamp") {
+      save.lamps++;
+      persist();
+    } else nightRun.boosts++;
     const g = gainOf(o.kind);
     run.light = Math.min(1, run.light + g.light);
     run.score += g.score;
@@ -759,7 +762,7 @@ function boostStep(dt: number): void {
     if (g.echo > 0) echoLeft = g.echo;
     renderer.pulse(o.x, y, 1);
     score.boost(o.kind);
-    whisper(o.kind === "echo" ? "Echo: it follows a sound that is not you." : o.kind === "veil" ? "Veil: it is thrown back." : "Gale: the light rises.", 2600);
+    whisper(o.kind === "lamp" ? `A lamp of the Hollow. ${save.lamps} found.` : o.kind === "echo" ? "Echo: it follows a sound that is not you." : o.kind === "veil" ? "Veil: it is thrown back." : "Gale: the light rises.", 2600);
     buzz(20);
   }
 }
@@ -767,7 +770,7 @@ function boostStep(dt: number): void {
 function orbsForFrame(): typeof orbView {
   orbsIn(spirit.x - 1500, spirit.x + 2600, orbBuf);
   orbView.length = 0;
-  for (const o of orbBuf) if (!orbsTaken.has(o.slot)) orbView.push({ x: o.x, y: terrain.height(o.x) + BOOST_LIFT, kind: o.kind, a: 1 });
+  for (const o of orbBuf) if (!orbsTaken.has(o.slot)) orbView.push({ x: o.x, y: terrain.height(o.x) + o.lift, kind: o.kind, a: 1 });
   return orbView;
 }
 
@@ -848,12 +851,12 @@ if (import.meta.env.DEV) (window as unknown as { __tw: unknown }).__tw = {
     // Plants a bloom behind the spirit, to look at it.
     bloom: (back = 250) => renderer.bloom(spirit.x - back),
     // Moves the rider to just before the next boost orb ahead.
-    orb: () => {
-      orbsIn(spirit.x + 300, spirit.x + 40000, orbBuf);
-      const o = orbBuf[0];
+    orb: (kind?: string) => {
+      orbsIn(spirit.x + 300, spirit.x + 90000, orbBuf);
+      const o = orbBuf.find((q) => !kind || q.kind === kind);
       if (o) {
         spirit.x = spirit.px = o.x - 120;
-        spirit.y = spirit.py = terrain.height(o.x) + BOOST_LIFT;
+        spirit.y = spirit.py = terrain.height(o.x) + o.lift;
       }
       return o ? { x: o.x, kind: o.kind } : null;
     },

@@ -16,7 +16,7 @@ describe("boosts", () => {
     expect(seen.size).toBe(BOOST_KINDS.length);
   });
   it("lists exactly the orbs in a window", () => {
-    const got = orbsIn(0, 100 * BOOST_EVERY).map((o) => o.slot);
+    const got = orbsIn(0, 100 * BOOST_EVERY).filter((o) => o.kind !== "lamp").map((o) => o.slot);
     const all = Array.from({ length: 110 }, (_, i) => orbAt(i)).filter((o) => o.x <= 100 * BOOST_EVERY).map((o) => o.slot);
     expect(got).toEqual(all);
   });
@@ -58,5 +58,32 @@ describe("the pixel lock", () => {
     g.unlock();
     expect(g.scale).toBe(0.8);
     expect(g.locked).toBe(false);
+  });
+});
+
+import { LAMP_LIFT, lampAt } from "../src/boosts";
+import { REALM_LEN, realmAt, makeMix } from "../src/realm";
+describe("lamps of the Hollow", () => {
+  it("hang inside the Hollow, three to a stretch, high up", () => {
+    const m = makeMix();
+    for (let n = 0; n < 6; n++) {
+      const xs = [0, 1, 2].map((j) => lampAt(n, j));
+      for (const o of xs) {
+        realmAt(o.x, m);
+        expect(m.a).toBe(4);
+        expect(m.b).toBe(4);
+        expect(o.lift).toBe(LAMP_LIFT);
+        expect(o.kind).toBe("lamp");
+      }
+      expect(new Set(xs.map((o) => o.slot)).size).toBe(3);
+      expect(xs[0].x).toBeLessThan(xs[1].x);
+      expect(xs[2].x).toBeLessThan((n * 5 + 5) * REALM_LEN);
+    }
+  });
+  it("are listed with the boosts and caught only in their wider ring", () => {
+    const o = lampAt(0, 1);
+    expect(orbsIn(o.x - 10, o.x + 10).some((q) => q.slot === o.slot)).toBe(true);
+    expect(touches(o, 3000, o.x + 200, 3000)).toBe(true);
+    expect(touches(o, 3000, o.x + 300, 3000)).toBe(false);
   });
 });

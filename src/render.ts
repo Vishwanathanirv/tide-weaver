@@ -1677,7 +1677,7 @@ export class Renderer {
    */
   private orbLayer(f: FrameState): void {
     const { ctx } = this;
-    const RGB: Record<string, string> = { gale: "255,214,120", veil: "170,150,255", echo: "120,235,220" };
+    const RGB: Record<string, string> = { gale: "255,214,120", veil: "170,150,255", echo: "120,235,220", lamp: "255,244,176" };
     for (const o of f.orbs) {
       const x = this.sx(o.x);
       if (x < -80 || x > this.w + 80) continue;
@@ -1699,6 +1699,17 @@ export class Renderer {
           ctx.moveTo(x - r, y + (i - 1) * r * 0.5);
           ctx.quadraticCurveTo(x, y + (i - 1) * r * 0.5 - r * 0.4, x + r, y + (i - 1) * r * 0.5);
         }
+      } else if (o.kind === "lamp") {
+        // A hanging lantern: a hook, a cage and a flame.
+        ctx.moveTo(x, y - r * 1.4);
+        ctx.lineTo(x, y - r * 0.9);
+        ctx.moveTo(x - r * 0.55, y - r * 0.9);
+        ctx.lineTo(x + r * 0.55, y - r * 0.9);
+        ctx.lineTo(x + r * 0.8, y + r * 0.7);
+        ctx.lineTo(x - r * 0.8, y + r * 0.7);
+        ctx.closePath();
+        ctx.moveTo(x, y - r * 0.3);
+        ctx.arc(x, y + r * 0.1, r * 0.25, 0, Math.PI * 2);
       } else if (o.kind === "veil") {
         ctx.arc(x, y, r, Math.PI, 0);
         ctx.lineTo(x + r, y + r * 0.8);

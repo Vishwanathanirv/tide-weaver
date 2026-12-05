@@ -336,6 +336,9 @@ export class Score {
       this.note(9, 1, 0.75, 2);
       this.note(12, 1, 0.8, 4);
       this.note(16, 1, 0.7, 6);
+    } else if (kind === "lamp") {
+      for (let i = 0; i < 5; i++) this.note(7 + i * 2, 1, 0.7 - i * 0.05, i * 2);
+      this.motif(0, true);
     } else if (kind === "veil") {
       this.thud(0.6);
       this.note(2, 3, 0.7);

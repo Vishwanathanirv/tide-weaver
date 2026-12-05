@@ -76,6 +76,8 @@ export interface SaveData {
   saga: Saga;
   /** The seven Nights of Journey mode. */
   nights: NightsSave;
+  /** Lamps of the Hollow found, ever. */
+  lamps: number;
   /** How the ground has adapted to recent runs. */
   temper: Temper;
   /** -1 lets the five skies change every minute; 0 to 4 fixes one. */
@@ -131,6 +133,7 @@ export function defaults(): SaveData {
     quests: deal(0),
     saga: freshSaga(),
     nights: freshNights(),
+    lamps: 0,
     temper: freshTemper(),
     clips: false,
   };
@@ -221,6 +224,7 @@ export function sanitize(raw: unknown): SaveData {
     quests: cleanQuests(r.quests, rank),
     saga: cleanSaga(r.saga),
     nights: cleanNights(r.nights),
+    lamps: Math.min(9999, Math.max(0, Math.floor(num(r.lamps, 0)))),
     temper: cleanTemper(r.temper),
     clips: typeof r.clips === "boolean" ? r.clips : d.clips,
     daily: daily && typeof daily.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(daily.day) ? { day: daily.day, best: num(daily.best, 0) } : null,
