@@ -43,6 +43,8 @@ export interface SaveData {
   flashes: boolean;
   /** Short vibration clicks on touch devices. */
   haptics: boolean;
+  /** Which horizon sights (by kilometre) have been seen. */
+  sights: number[];
   /** How the picture is treated: natural, noir, neon, storybook or vhs. */
   lens: string;
   /** The camera: chase, close or epic. */
@@ -105,6 +107,7 @@ export function defaults(): SaveData {
     shake: 1,
     flashes: true,
     haptics: true,
+    sights: [],
     lens: "natural",
     view: "chase",
     dread: true,
@@ -192,6 +195,7 @@ export function sanitize(raw: unknown): SaveData {
     shake: Math.min(1, num(r.shake, d.shake)),
     flashes: r.flashes !== false,
     haptics: r.haptics !== false,
+    sights: Array.isArray(r.sights) ? [...new Set(r.sights.filter((v): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 100))].slice(0, 20) : [],
     lens: typeof r.lens === "string" && ["natural", "noir", "neon", "storybook", "vhs"].includes(r.lens) ? r.lens : "natural",
     view: typeof r.view === "string" && ["chase", "close", "epic"].includes(r.view) ? r.view : "chase",
     dread: r.dread !== false,

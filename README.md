@@ -40,7 +40,7 @@ Five skies cross every realm (Dusk, Night, Haze, Noon, Storm). Set-pieces ride o
 
 From 1.2 km something tracks you by the vibration of your board. It follows a gap behind you. While you ride on the ground it speeds up to your pace and a little beyond; in the air it hears nothing and falls back; under the surface it loses you, and if you stay down long enough it passes over. Ride slow and it gains. If the gap closes, it has you.
 
-The edges darken as it nears, a heartbeat grows, and the desert whispers what to do. It is off in Zen and in your first three runs, and Settings can turn it off for a calm ride.
+It takes the form of the realm: a fin through the swell, a ringed maw in the dunes, a searchlight drone over the city, a pale wolf in the ice. The edges darken as it nears, a heartbeat grows, and the desert whispers what to do. It is off in Zen and in your first three runs, and Settings can turn it off for a calm ride.
 
 ## Looks
 
@@ -48,7 +48,9 @@ The edges darken as it nears, a heartbeat grows, and the desert whispers what to
 - **The boards:** each of the six is its own shape (length, thickness, rocker) with a lit strip and a tail jet that grows with speed.
 - **Lenses:** Natural, Noir, Neon, Storybook and VHS, in Settings.
 - **Camera:** Chase, Close or Epic.
-- **Secrets:** a few things on the horizon should not be there. Some old habits still work on the title.
+- **Signature:** every perfect landing plants a glowing bloom in the ground that stays behind you, so your momentum visibly wakes the world. A clean ride also widens the view a little, and spikes glint a quarter of a second before they rise.
+- **Tuning:** the numbers that decide the feel (camera, warnings, shadow, blooms, the Hunter's start) live in `src/config.ts`.
+- **Secrets:** a few things on the horizon should not be there. The Voyage log counts the sights you have seen. Some old habits still work on the title.
 
 ## The Voyage
 

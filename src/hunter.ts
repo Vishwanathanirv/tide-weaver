@@ -10,8 +10,10 @@
  * a function of how you ride. The physics never reads any of this.
  */
 
+import { MASTER_CONFIG } from "./config";
+
 /** First hunt, in world units (1.2 km). */
-export const HUNT_FROM = 12000;
+export const HUNT_FROM = MASTER_CONFIG.hunter.from;
 export const GAP_START = 3200;
 export const GAP_MAX = 4400;
 /** It can be seen, and heard, inside this gap. */

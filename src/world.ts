@@ -1,5 +1,6 @@
 import { CANTOS, ROMAN } from "./saga";
 import { makeMix, realmAt } from "./realm";
+import { MASTER_CONFIG } from "./config";
 import { GATE_HEIGHT, LEV_EVERY, METEOR_SETTLE, RING_CHUNK, WHIRL_R, gateShut, railY, spikeUp, BEAT_STEPS, type Rail, type Terrain } from "./terrain";
 
 /** What the world layer needs from the camera. */
@@ -140,6 +141,20 @@ export function hazards(v: View, t: Terrain, frame: number, live: boolean, bless
       const up = spikeUp(sp, frame);
       const hgt = (up ? 46 : 10) * v.scale * (up ? 0.85 + 0.15 * Math.sin(phase * Math.PI * 2) : 1);
       const wdt = 14 * v.scale;
+      if (!up && live) {
+        // A glint at the base a quarter of a second before the spikes rise, so a hit is never a surprise.
+        const warn = MASTER_CONFIG.telegraph.frames;
+        const pos = (frame + sp.phase) % BEAT_STEPS;
+        if (pos >= BEAT_STEPS - warn) {
+          const k = (pos - (BEAT_STEPS - warn)) / warn;
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = `rgba(255,150,170,${0.15 + 0.55 * k})`;
+          ctx.beginPath();
+          ctx.ellipse(x, base, wdt * (1.4 + k), 5 * v.scale * (1 + k), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = "source-over";
+        }
+      }
       ctx.fillStyle = `rgba(20,8,26,${a})`;
       ctx.strokeStyle = `rgba(255,60,90,${a * (up ? 0.95 : 0.4)})`;
       ctx.lineWidth = 2;

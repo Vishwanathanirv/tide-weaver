@@ -23,6 +23,7 @@ import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
 import { REALMS, realmAt, makeMix } from "./realm";
+import { ODDITIES, landmarkX } from "./world";
 import { CANTOS, EPILOGUE, HOME_AT, MOON_AT, RELIC_GEMS, VOYAGE_GEMS, ROMAN, WHISPERS, cantoAt, nextRelic, progress, voyageDone, type Canto, type SagaEvent } from "./saga";
 
 const CYCLE = 60;
@@ -611,6 +612,7 @@ function openVoyage(): void {
   openPanel(`
     <h2 id="panel-title">The Voyage · ${have} of ${CANTOS.length} relics</h2>
     <ul class="codex">${rows}</ul>
+    <p class="small">Sights on the horizon: ${save.sights.length} of ${SIGHTS.length}</p>
     ${voyageDone(save.saga) ? `<p class="small">${EPILOGUE}</p>` : `<p class="small">Each Canto sits on a stretch of the world. Reach it, do what it asks, keep the relic.</p>`}
     <div class="row"><button class="primary" data-act="back" data-autofocus>Back</button></div>
   `);
@@ -652,6 +654,26 @@ function applyLooks(): void {
   renderer.setView(VIEWS[save.view] ?? 1);
 }
 applyLooks();
+
+// ---------------------------------------------------------------- sights
+
+const SIGHTS = Object.keys(ODDITIES).map(Number);
+
+/** Passing one of the strange things on the horizon writes it in the log. */
+function sightStep(): void {
+  if (spirit.frames % 20 !== 0 || tip !== -1) return;
+  for (const k of SIGHTS) {
+    if (!save.sights.includes(k) && Math.abs(spirit.x - landmarkX(k)) < 3500) {
+      save.sights.push(k);
+      persist();
+      toast(`On the horizon: ${ODDITIES[k]}`);
+      if (save.sights.length >= SIGHTS.length) {
+        save.bank += 20;
+        toast("Every sight seen · +20 gems");
+      }
+    }
+  }
+}
 
 // ---------------------------------------------------------------- the hunter
 
@@ -720,6 +742,11 @@ if (import.meta.env.DEV) (window as unknown as { __tw: unknown }).__tw = {
     holding,
     // The Voyage's state, and a way to bump a counter, for checking relics and whispers in the browser.
     saga: () => ({ canto: cantoNow, best: cantoBest, relics: [...save.saga.relics], bank: save.bank, events: [...sagaEvents], whispered: [...whispered] }),
+    // Puts the Hunter at a gap behind the spirit, to look at it.
+    hunt: (gap = 900) => {
+      hunter.active = true;
+      hunter.gap = gap;
+    },
     // Plants a bloom behind the spirit, to look at it.
     bloom: (back = 250) => renderer.bloom(spirit.x - back),
     bump: (k: Counter, n = 1) => {
@@ -1851,6 +1878,7 @@ function tick(dt: number): void {
   tideStep();
   sagaStep();
   huntStep(dt);
+  sightStep();
   clock += dt;
   renderer.pushTrail(spirit.x, spirit.y);
   save.stats.distance += dx;

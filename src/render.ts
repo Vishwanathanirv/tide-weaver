@@ -3,6 +3,7 @@ import { RING_CHUNK, type Terrain } from "./terrain";
 import type { Aura } from "./save";
 import type { Look } from "./surfer";
 import { makeMix, realmAt, type RealmMix } from "./realm";
+import { MASTER_CONFIG } from "./config";
 import { mulberry32 } from "./rng";
 import type { CalloutKind } from "./juice";
 import { Surfer } from "./surfer";
@@ -84,6 +85,7 @@ const PTMP: RGB = [0, 0, 0];
 const PICK_LINE = (p: Palette): RGB => p.line;
 const PICK_ACCENT = (p: Palette): RGB => p.accent;
 const EYES: readonly number[] = [-46, 46];
+const EYE_ONE: readonly number[] = [0];
 
 const ZONE_TINT: RGB[] = [hex("#ffd9a0"), hex("#ffc08a"), hex("#ffe9c4"), hex("#f2b0a0")];
 
@@ -545,7 +547,7 @@ export class Renderer {
       const x = this.blooms[i * 3];
       const seed = this.blooms[i * 3 + 2];
       this.blooms[i * 3 + 1] = age + f.dt;
-      if (age > 90) {
+      if (age > MASTER_CONFIG.blooms.lifetime) {
         this.blooms[i * 3 + 1] = -1;
         continue;
       }
@@ -673,7 +675,7 @@ export class Renderer {
     // On the title the camera only drifts a little either side, so the surfer never leaves the frame.
     if (f.title) this.pan += ((f.reducedMotion ? 0 : 150 * Math.sin(f.time * 0.3)) - this.pan) * (1 - Math.exp(-f.dt * 2));
     else this.pan += (0 - this.pan) * (1 - Math.exp(-f.dt * 2.2));
-    this.zoom = lerp(this.zoom, clamp(this.base * 1.28, 0.6, 1.5) * targetZoom * shot * (1 - 0.3 * f.intro), k);
+    this.zoom = lerp(this.zoom, clamp(this.base * 1.28, 0.6, 1.5) * targetZoom * shot * (1 - 0.3 * f.intro) * (1 - MASTER_CONFIG.camera.flowWiden * f.tier), k);
     // Look ahead: the faster you go, the further left the spirit sits.
     const speedN = clamp((f.speed - 500) / 2000, 0, 1);
     this.ax = ease(this.ax, 0.34 - 0.11 * speedN - 0.03 * this.surgeK + 0.16 * f.intro, 2);
@@ -1424,7 +1426,7 @@ export class Renderer {
       const alt = Math.max(0, gy - y);
       if (!s.under && alt > 6 && alt < 900 * this.scale) {
         const k = 1 / (1 + alt / (260 * this.scale));
-        ctx.fillStyle = `rgba(10,6,16,${0.34 * k})`;
+        ctx.fillStyle = `rgba(10,6,16,${MASTER_CONFIG.shadow.maxAlpha * k})`;
         ctx.beginPath();
         ctx.ellipse(x, gy + 3 * this.scale, 26 * this.scale * (0.6 + 0.8 * k), 4.2 * this.scale * (0.6 + 0.8 * k), 0, 0, Math.PI * 2);
         ctx.fill();
@@ -1658,36 +1660,98 @@ export class Renderer {
   }
 
   /** The tidal wave: a wall of dark water with a foaming, curling crest, closing in from the left. */
-  /** The Hunter: a dark dome rising out of the ground behind you, with two eyes, bigger the closer it is. */
+  /**
+   * The Hunter, in the form of the realm you are in: a fin cutting through the swell, a ringed maw in
+   * the dunes, a searchlight drone over the city, a pale wolf in the ice. Bigger the closer it is.
+   */
   private hunterLayer(f: FrameState): void {
     const hu = f.hunter;
     if (!hu) return;
     const { ctx } = this;
     const hx = f.spirit.x - hu.gap;
     const x = this.sx(hx);
-    if (x < -420 || x > this.w + 420) return;
+    if (x < -460 || x > this.w + 460) return;
     const near = clamp(1 - hu.gap / 2400, 0, 1);
     const s = (0.7 + near * 1.3) * this.scale;
     const gy = this.sy(f.terrain.height(hx)) + 12 * s;
+    const form = RMIX.k > 0.5 ? RMIX.b : RMIX.a;
     const breathe = 1 + 0.025 * Math.sin(f.time * 2.2);
+    const flicker = 0.75 + 0.25 * Math.sin(f.time * 7.3);
     ctx.save();
     ctx.translate(x, gy);
     ctx.globalAlpha = 0.55 + 0.4 * near;
     ctx.fillStyle = "rgb(7,4,11)";
-    ctx.beginPath();
-    ctx.moveTo(-210 * s, 0);
-    ctx.bezierCurveTo(-200 * s, -250 * s * breathe, -70 * s, -300 * s * breathe, 0, -300 * s * breathe);
-    ctx.bezierCurveTo(70 * s, -300 * s * breathe, 200 * s, -250 * s * breathe, 210 * s, 0);
-    ctx.closePath();
-    ctx.fill();
+    let eyeY = -170;
+    let eyeRGB = "255,96,48";
+    let spread = 46;
+    if (form === 0) {
+      // A fin cutting the surface, with a wake behind it.
+      ctx.beginPath();
+      ctx.moveTo(-70 * s, 0);
+      ctx.quadraticCurveTo(-30 * s, -150 * s * breathe, 40 * s, -230 * s * breathe);
+      ctx.quadraticCurveTo(30 * s, -90 * s, 110 * s, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(190,230,255,0.45)";
+      ctx.lineWidth = Math.max(1, 2 * s);
+      ctx.beginPath();
+      ctx.moveTo(-70 * s, 2 * s);
+      ctx.quadraticCurveTo(-190 * s, 10 * s, -330 * s, 2 * s);
+      ctx.moveTo(110 * s, 2 * s);
+      ctx.quadraticCurveTo(210 * s, 12 * s, 330 * s, 2 * s);
+      ctx.stroke();
+      eyeRGB = "150,230,255";
+      spread = 0;
+      eyeY = -90;
+    } else if (form === 2) {
+      // A drone hanging in the air with a searchlight sweeping toward you.
+      const hover = -230 * s + Math.sin(f.time * 1.7) * 8 * s;
+      ctx.beginPath();
+      ctx.ellipse(0, hover, 120 * s, 46 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-14 * s, hover - 90 * s, 28 * s, 60 * s);
+      ctx.globalCompositeOperation = "lighter";
+      const beam = ctx.createLinearGradient(0, hover, 480 * s, -hover * 0.2);
+      beam.addColorStop(0, `rgba(255,240,200,${0.32 * (0.6 + near)})`);
+      beam.addColorStop(1, "rgba(255,240,200,0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(30 * s, hover + 10 * s);
+      ctx.lineTo(520 * s, hover + 330 * s);
+      ctx.lineTo(380 * s, hover + 400 * s);
+      ctx.closePath();
+      ctx.fill();
+      eyeY = hover / s;
+      eyeRGB = "255,60,50";
+      spread = 0;
+    } else {
+      // A dome with a crown: the dunes' ringed maw, or the ice's pale wolf with its ears up.
+      ctx.beginPath();
+      ctx.moveTo(-210 * s, 0);
+      ctx.bezierCurveTo(-200 * s, -250 * s * breathe, -70 * s, -300 * s * breathe, 0, -300 * s * breathe);
+      ctx.bezierCurveTo(70 * s, -300 * s * breathe, 200 * s, -250 * s * breathe, 210 * s, 0);
+      ctx.closePath();
+      ctx.fill();
+      if (form === 3) {
+        for (const dir of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(dir * 70 * s, -270 * s);
+          ctx.lineTo(dir * 120 * s, -370 * s * breathe);
+          ctx.lineTo(dir * 150 * s, -250 * s);
+          ctx.closePath();
+          ctx.fill();
+        }
+        eyeRGB = "170,220,255";
+      }
+    }
     ctx.globalCompositeOperation = "lighter";
-    const flicker = 0.75 + 0.25 * Math.sin(f.time * 7.3);
-    for (const ex of EYES) {
-      const g = ctx.createRadialGradient(ex * s, -170 * s, 0, ex * s, -170 * s, 46 * s);
-      g.addColorStop(0, `rgba(255,96,48,${(0.45 + 0.5 * near) * flicker})`);
-      g.addColorStop(1, "rgba(255,60,30,0)");
+    const eyes = spread === 0 ? EYE_ONE : EYES;
+    for (const ex of eyes) {
+      const g = ctx.createRadialGradient(ex * s, eyeY * s, 0, ex * s, eyeY * s, 46 * s);
+      g.addColorStop(0, `rgba(${eyeRGB},${(0.45 + 0.5 * near) * flicker})`);
+      g.addColorStop(1, `rgba(${eyeRGB},0)`);
       ctx.fillStyle = g;
-      ctx.fillRect((ex - 50) * s, -220 * s, 100 * s, 100 * s);
+      ctx.fillRect((ex - 50) * s, (eyeY - 50) * s, 100 * s, 100 * s);
     }
     ctx.restore();
   }
