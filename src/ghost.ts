@@ -9,7 +9,7 @@ import { makeEvents, makeSpirit, step, surge, STEP, type Spirit, type StepEvents
 import { Terrain } from "./terrain";
 
 // Bumped whenever the physics changes: an old link would replay differently.
-const VERSION = 10;
+const VERSION = 11;
 export const MAX_EVENTS = 1500;
 
 export const DOWN = 0;
@@ -28,6 +28,8 @@ export interface Ghost {
   core: number;
   /** Start Boost level (0..5). */
   boost: number;
+  /** The ground temper the run was recorded on: -1, 0 or 1. */
+  temper: number;
   /** The recorded run's final flow, shown to the racer. */
   score: number;
   /** Physics step at which the recorded run ended. */
@@ -120,7 +122,7 @@ const unb64 = (code: string): Uint8Array => {
 const BOARD_INDEX = BOARD_IDS;
 
 export function encode(g: Ghost): string {
-  const out: number[] = [VERSION, (g.hazards ? 1 : 0) | (Math.max(0, BOARD_INDEX.indexOf(g.board)) << 1), clampLevel(g.magnet) | (clampLevel(g.core) << 3), clampLevel(g.boost)];
+  const out: number[] = [VERSION, (g.hazards ? 1 : 0) | (Math.max(0, BOARD_INDEX.indexOf(g.board)) << 1) | ((Math.max(-1, Math.min(1, g.temper | 0)) + 1) << 5), clampLevel(g.magnet) | (clampLevel(g.core) << 3), clampLevel(g.boost)];
   writeVar(out, g.seed >>> 0);
   writeVar(out, g.score);
   writeVar(out, g.end);
@@ -141,6 +143,7 @@ export function decode(code: string): Ghost | null {
     if (bytes[0] !== VERSION) return null;
     const flags = bytes[1];
     const up = bytes[2];
+    if (flags === undefined || ((flags >> 5) & 3) > 2) return null;
     if (up === undefined || (up & 7) > 5 || up >> 3 > 5) return null;
     const boost = bytes[3];
     if (boost === undefined || boost > 5) return null;
@@ -163,7 +166,7 @@ export function decode(code: string): Ghost | null {
       kinds.push(kind as Kind);
     }
     if (at.i !== bytes.length) return null;
-    return { seed, hazards: (flags & 1) === 1, board: BOARD_INDEX[flags >> 1] ?? "wake", magnet: up & 7, core: up >> 3, boost, score, end, frames, kinds };
+    return { seed, hazards: (flags & 1) === 1, board: BOARD_INDEX[(flags >> 1) & 15] ?? "wake", temper: ((flags >> 5) & 3) - 1, magnet: up & 7, core: up >> 3, boost, score, end, frames, kinds };
   } catch {
     return null;
   }
@@ -183,7 +186,7 @@ export class Replay {
     readonly ghost: Ghost,
     seed: number,
   ) {
-    this.terrain = new Terrain(seed);
+    this.terrain = new Terrain(seed, ghost.temper);
     const b = boardOf(ghost.board);
     this.spirit = makeSpirit(this.terrain, b.dive, b.flip, b.reach, pullOf(ghost.magnet), surgeCoolOf(ghost.core), 440 + 30 * ghost.boost);
   }

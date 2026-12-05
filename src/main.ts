@@ -21,6 +21,7 @@ import { setStats, statsConfigured, track } from "./telemetry";
 import { gameplay, rewarded, rewardedAvailable } from "./ads";
 import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
+import { temperRun } from "./temper";
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
 import { BOOST_LIFT, gainOf, orbsIn, touches, type Orb } from "./boosts";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
@@ -357,9 +358,16 @@ function bestFlow(): number {
   return save.bestEndless;
 }
 
+/** The ground temper this run was built on, and whether this run has been counted yet. */
+let runTemper = 0;
+let tempered = false;
+
 function newRun(retry = false): void {
   const seed = mode === "daily" ? hashString("daily:" + today) : hashString("seed:" + seedLabel);
-  terrain = new Terrain(seed);
+  const linked = linkGhost && linkGhost.seed === seed ? linkGhost : null;
+  runTemper = mode === "daily" ? 0 : linked ? linked.temper : save.temper.t;
+  tempered = false;
+  terrain = new Terrain(seed, runTemper);
   if (allDone(save.quests)) save.quests = deal(save.rank, 3, Math.random);
   const board = boardOf(save.board);
   runBoard = board.id;
@@ -596,6 +604,16 @@ function sagaStep(): void {
 
 /** Where the run got to in the Voyage, and the next relic to go for. Empty in Zen and in the quiet first runs. */
 /** Scores the run against tonight's ask, once, and says how the night went. */
+/** Counts the run toward the ground's temper, once, and says so when it changes. */
+function temperLine(): string {
+  if (mode !== "journey" || quiet() || tempered || linkGhost) return "";
+  tempered = true;
+  const d = temperRun(save.temper, spirit.distance / 10000);
+  persist();
+  if (d === 0) return "";
+  return `<p class="small voyage-line">${d < 0 ? "The hills ease under you now." : "The hills sharpen to meet you."}</p>`;
+}
+
 function nightsLine(): string {
   if (mode !== "journey" || quiet()) return "";
   let won = false;
@@ -1145,7 +1163,7 @@ function ghostCode(): string | null {
   if (!recValid || rec.length === 0) return null;
   let end = endFrame >= 0 ? endFrame : spirit.frames;
   if (rec.full) end = Math.min(end, rec.lastFrame + 120);
-  return encode({ seed: runSeed, hazards: mode !== "zen", board: runBoard, magnet: runUp.magnet, core: runUp.core, boost: runUp.boost, score: Math.floor(run.score), end, frames: rec.frames, kinds: rec.kinds });
+  return encode({ temper: runTemper, seed: runSeed, hazards: mode !== "zen", board: runBoard, magnet: runUp.magnet, core: runUp.core, boost: runUp.boost, score: Math.floor(run.score), end, frames: rec.frames, kinds: rec.kinds });
 }
 
 /** The link includes the ghost, so whoever opens it races this run. */
@@ -1428,6 +1446,7 @@ function openGameOver(): void {
     <h2 id="panel-title">${mode === "daily" ? `Today's ride · ${today}` : "Your light faded"}</h2>
     <p class="cause">${run.cause}</p>
     ${nightsLine()}
+    ${temperLine()}
     ${voyageLine()}
     <div class="final"><b>${fmt(run.score)}</b><span>flow${isNew ? ` · <strong class="new">new best</strong>` : ` · best ${fmt(Math.max(prevBest, run.score))}`}</span></div>
     ${runStats()}

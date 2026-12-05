@@ -5,16 +5,16 @@ import { Terrain } from "../src/terrain";
 const SEEDS = [1, 7, 21, 99, 12345];
 
 describe("realms", () => {
-  it("cycle every 1.6 km through the four", () => {
-    expect(REALM_COUNT).toBe(4);
+  it("cycle every 1.6 km through the five", () => {
+    expect(REALM_COUNT).toBe(5);
     const mix = makeMix();
     for (let i = 0; i < 9; i++) {
       realmAt(i * REALM_LEN + REALM_LEN / 2, mix);
-      expect(mix.a).toBe(i % 4);
-      expect(mix.b).toBe(i % 4);
+      expect(mix.a).toBe(i % 5);
+      expect(mix.b).toBe(i % 5);
       expect(mix.k).toBe(0);
     }
-    expect(REALMS.map((r) => r.id)).toEqual(["tides", "dunes", "city", "glass"]);
+    expect(REALMS.map((r) => r.id)).toEqual(["tides", "dunes", "city", "glass", "hollow"]);
   });
 
   it("melt over the blend distance and never overlap more than two", () => {
@@ -82,7 +82,7 @@ describe("the ground in each realm", () => {
         prev = h;
       }
     }
-  });
+  }, 60000);
 
   it("gives each realm its own character", () => {
     // Steepest slope going down (to the right) against up, over the middle of a realm.

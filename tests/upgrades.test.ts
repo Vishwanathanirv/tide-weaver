@@ -39,7 +39,7 @@ describe("gem upgrades", () => {
     expect(sanitize({}).up).toEqual({ vessel: 0, magnet: 0, core: 0, boost: 0 });
   });
   it("ghost links carry the levels", () => {
-    const g = decode(encode({ seed: 5, hazards: true, board: "wake", magnet: 4, core: 2, boost: 0, score: 1, end: 10, frames: [1], kinds: [0] }))!;
+    const g = decode(encode({ seed: 5, temper: 0, hazards: true, board: "wake", magnet: 4, core: 2, boost: 0, score: 1, end: 10, frames: [1], kinds: [0] }))!;
     expect([g.magnet, g.core]).toEqual([4, 2]);
   });
   it("Start Boost raises launch speed and rides in ghost links", () => {
@@ -48,7 +48,7 @@ describe("gem upgrades", () => {
     const s = makeSpirit(new Terrain(1), 2.1, 7.2, 1, 1, 4.5, startSpeedOf(3));
     expect(s.speed).toBe(530);
     expect(s.vx).toBe(530);
-    const g = decode(encode({ seed: 5, hazards: true, board: "wake", magnet: 0, core: 0, boost: 3, score: 1, end: 10, frames: [1], kinds: [0] }))!;
+    const g = decode(encode({ seed: 5, temper: 0, hazards: true, board: "wake", magnet: 0, core: 0, boost: 3, score: 1, end: 10, frames: [1], kinds: [0] }))!;
     expect(g.boost).toBe(3);
   });
   it("skins are owned only when bought, and fall back to the nomad", () => {

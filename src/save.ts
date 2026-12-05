@@ -5,6 +5,7 @@
  */
 import { BOARD_IDS, SCARF_IDS, SKIN_IDS, clampLevel, noUpgrades, type Upgrades } from "./gear";
 import { QUEST_IDS, deal, targetFor, type Counter, type Quest } from "./quests";
+import { cleanTemper, freshTemper, type Temper } from "./temper";
 import { cleanNights, freshNights, type NightsSave } from "./nights";
 import { cleanSaga, freshSaga, type Saga } from "./saga";
 
@@ -75,6 +76,8 @@ export interface SaveData {
   saga: Saga;
   /** The seven Nights of Journey mode. */
   nights: NightsSave;
+  /** How the ground has adapted to recent runs. */
+  temper: Temper;
   /** -1 lets the five skies change every minute; 0 to 4 fixes one. */
   sky: number;
   /** Keep the last ten seconds in the background so one tap can save a vertical clip. */
@@ -128,6 +131,7 @@ export function defaults(): SaveData {
     quests: deal(0),
     saga: freshSaga(),
     nights: freshNights(),
+    temper: freshTemper(),
     clips: false,
   };
 }
@@ -217,6 +221,7 @@ export function sanitize(raw: unknown): SaveData {
     quests: cleanQuests(r.quests, rank),
     saga: cleanSaga(r.saga),
     nights: cleanNights(r.nights),
+    temper: cleanTemper(r.temper),
     clips: typeof r.clips === "boolean" ? r.clips : d.clips,
     daily: daily && typeof daily.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(daily.day) ? { day: daily.day, best: num(daily.best, 0) } : null,
   };

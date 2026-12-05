@@ -65,8 +65,15 @@ const GLASS: Palette[] = [
   { skyTop: hex("#cfe3f7"), skyBot: hex("#f6fbff"), m: [hex("#a9c6e6"), hex("#86a8d4"), hex("#5f84b8")], seaTop: hex("#e8f2ff"), seaBot: hex("#8fb0d8"), line: hex("#ffffff"), accent: hex("#7cc6ff"), orb: hex("#fffef6") },
   { skyTop: hex("#8d9aa8"), skyBot: hex("#dfe6ee"), m: [hex("#a6b2c0"), hex("#8794a4"), hex("#6a7888")], seaTop: hex("#c9d4e0"), seaBot: hex("#7e8c9c"), line: hex("#ffffff"), accent: hex("#cfe6ff"), orb: hex("#ffffff") },
 ];
-/** Palettes by realm, in the order of REALMS: the Tides, the Dunes, the Rain City, the Glass Reach. */
-const PALS: Palette[][] = [TIDES, DUNES, CITY, GLASS];
+const HOLLOW: Palette[] = [
+  { skyTop: hex("#0f0a26"), skyBot: hex("#6a4a9a"), m: [hex("#3a2a66"), hex("#271c4d"), hex("#170f33")], seaTop: hex("#4a3a82"), seaBot: hex("#120b2a"), line: hex("#d9c8ff"), accent: hex("#9af5d0"), orb: hex("#f1eaff") },
+  { skyTop: hex("#03020c"), skyBot: hex("#1c1450"), m: [hex("#1b1448"), hex("#120d33"), hex("#0a0722")], seaTop: hex("#2b2370"), seaBot: hex("#05030f"), line: hex("#c9b8ff"), accent: hex("#7dffc8"), orb: hex("#efe9ff") },
+  { skyTop: hex("#050316"), skyBot: hex("#2a1a58"), m: [hex("#2a1a58"), hex("#1c1140"), hex("#10092a")], seaTop: hex("#3b2a80"), seaBot: hex("#08051a"), line: hex("#b8ffe0"), accent: hex("#ff9ad8"), orb: hex("#f4fff9") },
+  { skyTop: hex("#8f78c8"), skyBot: hex("#e6dcff"), m: [hex("#8a72c0"), hex("#6a54a0"), hex("#4a3a7c")], seaTop: hex("#8f7acb"), seaBot: hex("#3d2f72"), line: hex("#ffffff"), accent: hex("#6cf0c0"), orb: hex("#fffdf6") },
+  { skyTop: hex("#4a4468"), skyBot: hex("#aaa4c8"), m: [hex("#6e688e"), hex("#524c70"), hex("#383254")], seaTop: hex("#5e5880"), seaBot: hex("#1e1a34"), line: hex("#efeaff"), accent: hex("#c8f5ff"), orb: hex("#ffffff") },
+];
+/** Palettes by realm, in the order of REALMS: the Tides, the Dunes, the Rain City, the Glass Reach, the Hollow. */
+const PALS: Palette[][] = [TIDES, DUNES, CITY, GLASS, HOLLOW];
 const RMIX: RealmMix = makeMix();
 const realmW = (m: RealmMix, i: number): number => (m.a === i ? 1 - m.k : 0) + (m.b === i ? m.k : 0);
 /** The realms at the camera, set each frame; palettes melt between them as you cross a border. */
@@ -1784,6 +1791,22 @@ export class Renderer {
       ctx.bezierCurveTo(70 * s, -300 * s * breathe, 200 * s, -250 * s * breathe, 210 * s, 0);
       ctx.closePath();
       ctx.fill();
+      if (form === 4) {
+        // A stag of the Hollow: branching antlers, lamps for eyes.
+        ctx.strokeStyle = "rgb(7,4,11)";
+        ctx.lineWidth = Math.max(2, 9 * s);
+        for (const dir of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(dir * 60 * s, -280 * s);
+          ctx.quadraticCurveTo(dir * 120 * s, -360 * s * breathe, dir * 110 * s, -470 * s * breathe);
+          ctx.moveTo(dir * 100 * s, -345 * s * breathe);
+          ctx.lineTo(dir * 175 * s, -380 * s * breathe);
+          ctx.moveTo(dir * 112 * s, -410 * s * breathe);
+          ctx.lineTo(dir * 60 * s, -450 * s * breathe);
+          ctx.stroke();
+        }
+        eyeRGB = "160,255,205";
+      }
       if (form === 3) {
         for (const dir of [-1, 1]) {
           ctx.beginPath();
@@ -2065,6 +2088,7 @@ export class Renderer {
     const sand = realmW(RMIX, 1) * (0.35 + 0.65 * wt[INK]);
     const rain = realmW(RMIX, 2) * 0.9 + realmW(RMIX, 0) * wt[INK] * 0.7;
     const snow = realmW(RMIX, 3);
+    const motes = realmW(RMIX, 4);
     if (sand > 0.02) {
       ctx.strokeStyle = `rgba(255,226,186,${0.3 * sand})`;
       ctx.lineWidth = 1;
@@ -2091,6 +2115,20 @@ export class Renderer {
         ctx.lineTo(x - 40 - 8, y + 6);
       }
       ctx.stroke();
+    }
+    if (motes > 0.02) {
+      // Lights drifting upward, slow and uneven, some warm and some cold.
+      const n = Math.round(46 * this.fx.density * motes);
+      for (let i = 0; i < n; i++) {
+        const sp = 10 + (i % 6) * 5;
+        const x = (((i * 157.7 - this.camX * (0.12 + (i % 4) * 0.04) + Math.sin(f.time * 0.4 + i) * 22) % (w + 60)) + w + 60) % (w + 60);
+        const y = h - ((i * 83.1 + f.time * sp) % (h + 30));
+        const tw = f.reducedMotion ? 0.7 : 0.45 + 0.45 * Math.sin(f.time * 1.3 + i * 2.1);
+        ctx.fillStyle = i % 3 === 0 ? `rgba(255,190,230,${0.8 * motes * tw})` : `rgba(150,255,215,${0.8 * motes * tw})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.4 + (i % 3) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     if (snow > 0.02 && !f.reducedMotion) {
       ctx.fillStyle = `rgba(255,255,255,${0.7 * snow})`;

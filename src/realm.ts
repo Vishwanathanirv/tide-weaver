@@ -3,18 +3,19 @@
  * of the hills), its own palette, weather, landmarks and creatures. Everything here is a pure
  * function of the distance, so runs replay exactly.
  *
- * The four realms cycle: the Tides (swells), the Dunes (a long climb and a steep lee), the Rain
- * City (terraced rooftops and ramps) and the Glass Reach (sharp ridges of ice).
+ * The five realms cycle: the Tides (swells), the Dunes (a long climb and a steep lee), the Rain
+ * City (terraced rooftops and ramps), the Glass Reach (sharp ridges of ice) and, only for long
+ * rides, the Hollow (round islands of ground under a sky of drifting lights).
  */
 
 export const REALM_LEN = 16000;
 /** Distance over which one realm melts into the next, centred on the boundary. */
 export const REALM_BLEND = 1600;
 
-export type Weather = "spray" | "sand" | "rain" | "snow";
+export type Weather = "spray" | "sand" | "rain" | "snow" | "motes";
 
 export interface RealmDef {
-  id: "tides" | "dunes" | "city" | "glass";
+  id: "tides" | "dunes" | "city" | "glass" | "hollow";
   name: string;
   weather: Weather;
 }
@@ -24,6 +25,7 @@ export const REALMS: readonly RealmDef[] = [
   { id: "dunes", name: "The Dunes", weather: "sand" },
   { id: "city", name: "The Rain City", weather: "rain" },
   { id: "glass", name: "The Glass Reach", weather: "snow" },
+  { id: "hollow", name: "The Hollow", weather: "motes" },
 ];
 export const REALM_COUNT = REALMS.length;
 

@@ -1,5 +1,6 @@
 import { mulberry32 } from "./rng";
 import { REALM_BLEND, REALM_LEN, realmWeights } from "./realm";
+import { temperScale } from "./temper";
 
 const TAU = Math.PI * 2;
 
@@ -9,6 +10,9 @@ const CITY_A = 58;
 const CITY_S = 2.4;
 const ICE_A = 78;
 const ICE_E = 0.14;
+const HOL_A = 66;
+/** Second frequency of the Hollow, as a fraction of the first: round islands, never the same twice in a row. */
+const HOL_C = 0.43;
 
 export interface Ring {
   /** Shrine gate: the chain it belongs to (a chunk index) and its place in the chain of three; -1 for an ordinary ring. */
@@ -179,13 +183,18 @@ export class Terrain {
   private cp: number;
   private ik: number;
   private ip: number;
-  private w = [0, 0, 0, 0];
-  private dw = [0, 0, 0, 0];
+  private hk: number;
+  private hp: number;
+  /** How much the ground beyond the Tides is scaled (the temper). */
+  private sf: number;
+  private w = [0, 0, 0, 0, 0];
+  private dw = [0, 0, 0, 0, 0];
   private cache = new Map<number, Chunk>();
   private active: Collapse[] = [];
 
-  constructor(seed: number) {
+  constructor(seed: number, readonly temper = 0) {
     this.seed = seed >>> 0;
+    this.sf = temperScale(temper);
     const r = mulberry32(this.seed);
     const wl = [1800 + r() * 500, 900 + r() * 200, 420 + r() * 80];
     this.k = wl.map((w) => TAU / w);
@@ -199,6 +208,8 @@ export class Terrain {
     this.cp = r() * TAU;
     this.ik = TAU / (1200 + r() * 250);
     this.ip = r() * TAU;
+    this.hk = TAU / (1500 + r() * 300);
+    this.hp = r() * TAU;
   }
 
   private grow(x: number): number {
@@ -259,7 +270,11 @@ export class Terrain {
       const q = Math.sin(this.ik * x + this.ip);
       h -= w[3] * ICE_A * Math.sqrt(q * q + ICE_E * ICE_E);
     }
-    return h;
+    if (w[4] > 0) {
+      const u = this.hk * x + this.hp;
+      h += w[4] * HOL_A * Math.sin(u) * Math.cos(HOL_C * u);
+    }
+    return h * this.sf;
   }
 
   private shapeS(x: number): number {
@@ -285,7 +300,13 @@ export class Terrain {
       const r = Math.sqrt(q * q + ICE_E * ICE_E);
       s += -dw[3] * ICE_A * r - (w[3] * ICE_A * this.ik * q * Math.cos(u)) / r;
     }
-    return s;
+    if (w[4] > 0 || dw[4] !== 0) {
+      const u = this.hk * x + this.hp;
+      const f = HOL_A * Math.sin(u) * Math.cos(HOL_C * u);
+      const df = HOL_A * this.hk * (Math.cos(u) * Math.cos(HOL_C * u) - HOL_C * Math.sin(u) * Math.sin(HOL_C * u));
+      s += dw[4] * f + w[4] * df;
+    }
+    return s * this.sf;
   }
 
   private baseHeight(x: number): number {

@@ -437,6 +437,7 @@ const KINDS_BY_REALM: readonly (readonly string[])[] = [
   KINDS,
   ["tower", "tower", "pylon", "ruins", "wreck"],
   ["shard", "berg", "shard", "arch", "ruins"],
+  ["arch", "ruins", "stack", "arch", "wreck"],
 ];
 const LM_MIX = makeMix();
 /** One-off sights on the horizon, by kilometre: a door, a balloon, a whale, a sleeping giant, a black slab. */
