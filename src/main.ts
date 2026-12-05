@@ -2480,7 +2480,7 @@ function frame(now: number): void {
   const speed = currentSpeed(spirit);
   const gAlt = spirit.y - terrain.height(spirit.x);
   score.update(paused ? 0 : speed, style, weights[4], !spirit.grounded, spirit.under ? 0 : Math.min(1, Math.max(0, gAlt) / 2200), spirit.under ? Math.min(1, Math.max(0, -gAlt) / 420) : 0);
-  harmony.update({ speed: Math.min(1, speed / 1800), mult: run.mult, strato: Math.min(1, Math.max(0, gAlt - 2200) / 900), air: spirit.under ? 0 : Math.min(1, Math.max(0, gAlt) / 2200), depth: spirit.under ? Math.min(1, Math.max(0, -gAlt) / 420) : 0, live: started && !paused && !over });
+  harmony.update({ speed: Math.min(1, speed / 1800), mult: run.mult, strato: Math.min(1, Math.max(0, gAlt - 2200) / 900), air: spirit.under ? 0 : Math.min(1, Math.max(0, gAlt) / 2200), depth: spirit.under ? Math.min(1, Math.max(0, -gAlt) / 420) : 0, live: started && !paused && !over, realm: (realmAt(spirit.x, hudMix), hudMix.k > 0.5 ? hudMix.b : hudMix.a) });
   score.setStrato(spirit.under ? 0 : Math.min(1, Math.max(0, gAlt - 2200) / 900));
   const tideGap = tideStart >= 0 && !tideDone ? spirit.x - tideX(spirit.frames - tideStart, tideBase) : Infinity;
   score.setRumble(Math.max(Number.isFinite(tideGap) && !paused && !over ? Math.min(1, Math.max(0, 1 - tideGap / 3000)) : 0, hunter.active && !paused && !over ? 0.8 * threat(hunter) : 0));

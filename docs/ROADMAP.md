@@ -6,6 +6,8 @@ Built: four realms with their own ground, palette, weather and skyline; the Hunt
 
 Also built: adaptive ground (a temper of -1, 0 or 1, stored in ghosts, never in Today's ride) and a fifth realm, the Hollow, past 6.4 km.
 
-Next: per-realm music, a campaign of Nights beyond seven, more secrets inside the Hollow.
+Per-realm music: one chord progression and brightness per realm, taking over at the next chord.
+
+Next: a campaign of Nights beyond seven, more secrets inside the Hollow.
 
 Ideas for each come from public-domain stories and from how games like Granny build fear out of sound, a simple loop and a pursuer you can hide from. Nothing here copies a character, a line or a map.

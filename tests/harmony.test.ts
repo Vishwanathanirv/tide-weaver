@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROGRESSION, cutoffFor, stemLevels } from "../src/harmony";
+import { PROGRESSION, REALM_BRIGHT, REALM_PROGRESSIONS, cutoffFor, stemLevels } from "../src/harmony";
 
 const base = { speed: 0, mult: 1, strato: 0, air: 0, depth: 0, live: true };
 
@@ -8,6 +8,19 @@ describe("harmonic bed", () => {
     const minor = new Set([2, 4, 5, 7, 9, 10, 0]);
     for (const chord of PROGRESSION) for (const n of chord) expect(minor.has(n % 12)).toBe(true);
     expect(PROGRESSION).toHaveLength(4);
+  });
+  it("gives every realm four chords of its own, all inside D natural minor", () => {
+    const minor = new Set([2, 4, 5, 7, 9, 10, 0]);
+    expect(REALM_PROGRESSIONS).toHaveLength(5);
+    expect(REALM_BRIGHT).toHaveLength(5);
+    expect(REALM_PROGRESSIONS[0]).toBe(PROGRESSION);
+    const seen = new Set<string>();
+    for (const p of REALM_PROGRESSIONS) {
+      expect(p).toHaveLength(4);
+      seen.add(JSON.stringify(p));
+      for (const chord of p) for (const n of chord) expect(minor.has(n % 12)).toBe(true);
+    }
+    expect(seen.size).toBe(5);
   });
   it("only the base plays at rest", () => {
     const l = stemLevels(base);

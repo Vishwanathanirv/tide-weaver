@@ -25,6 +25,43 @@ export const PROGRESSION: readonly (readonly number[])[] = [
   [36, 43, 52, 55, 62], // Cadd9
 ];
 
+/**
+ * One progression per realm, all inside D natural minor so the melody never clashes. The Tides keep
+ * the original. The Dunes lean on a low D and open fourths, the Rain City swings between minor and
+ * major sevenths, the Glass Reach is bare fifths with nothing to say about mood, and the Hollow
+ * drops a sixth below and moves slowest.
+ */
+export const REALM_PROGRESSIONS: readonly (readonly (readonly number[])[])[] = [
+  PROGRESSION,
+  [
+    [38, 45, 50, 57, 64], // D pedal, open
+    [43, 50, 53, 58, 62], // Gm7 over G
+    [38, 45, 50, 57, 64],
+    [45, 52, 55, 60, 64], // Am7
+  ],
+  [
+    [43, 50, 58, 62, 69], // Gm9
+    [34, 46, 53, 57, 62], // Bbmaj7
+    [41, 48, 57, 60, 67], // Fmaj9
+    [45, 52, 55, 60, 64], // Am7
+  ],
+  [
+    [38, 45, 52, 57, 64], // D A E A E: all fifths and a ninth
+    [34, 41, 48, 53, 60], // Bb F C F C
+    [41, 48, 55, 60, 64], // F C G C E
+    [36, 43, 50, 55, 62], // C G D G D
+  ],
+  [
+    [34, 46, 53, 57, 62], // Bbmaj7
+    [43, 50, 58, 62, 69], // Gm9
+    [38, 45, 53, 57, 64], // Dm9
+    [45, 52, 55, 60, 64], // Am7
+  ],
+];
+
+/** How open the bed sounds in each realm: the Hollow is muffled, the Glass Reach bright. */
+export const REALM_BRIGHT: readonly number[] = [1, 0.9, 1.1, 1.25, 0.65];
+
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 export interface Mix {
@@ -38,6 +75,8 @@ export interface Mix {
   /** 0..1 depth below the sand. */
   depth: number;
   live: boolean;
+  /** The realm the rider is in (index into REALMS). Optional; the Tides if missing. */
+  realm?: number;
 }
 
 /** Stem levels (0..1) for a mix. Pure, so it can be tested. */
@@ -64,6 +103,8 @@ export class Harmony {
   private step = -1;
   private nextAt = 0;
   private arp = 0;
+  private realm = 0;
+  private prog: readonly (readonly number[])[] = PROGRESSION;
 
   constructor(private score: Score) {
     // A chime on the effects bus ducks this bed.
@@ -118,7 +159,8 @@ export class Harmony {
     this.g.flow.gain.setTargetAtTime(0.8 * lv.flow, t, 0.6);
     this.g.sky.gain.setTargetAtTime(0.8 * lv.sky, t, 0.8);
     this.g.abyss.gain.setTargetAtTime(0.8 * lv.abyss, t, 0.8);
-    this.filter.frequency.setTargetAtTime(cutoffFor(m.depth), t, 0.35);
+    this.realm = Math.max(0, Math.min(REALM_PROGRESSIONS.length - 1, m.realm ?? 0));
+    this.filter.frequency.setTargetAtTime(cutoffFor(m.depth) * REALM_BRIGHT[this.realm], t, 0.35);
     // Schedule a quarter second ahead on the shared grid.
     let guard = 0;
     while (this.nextAt < t + 0.25 && guard++ < 16) {
@@ -129,7 +171,9 @@ export class Harmony {
   }
 
   private play(step: number, when: number): void {
-    const chord = PROGRESSION[Math.floor(step / CHORD_STEPS) % PROGRESSION.length];
+    // A new realm takes over at the next chord, never in the middle of one.
+    if (step % CHORD_STEPS === 0) this.prog = REALM_PROGRESSIONS[this.realm];
+    const chord = this.prog[Math.floor(step / CHORD_STEPS) % this.prog.length];
     const inChord = step % CHORD_STEPS;
     const inBar = step % BAR;
     const lv = this.lv;
