@@ -23,6 +23,7 @@ import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { temperRun } from "./temper";
 import { TRIALS, nextTrial, recordTrial, starText, totalStars, type Trial, type TrialStat } from "./trials";
+import { BEATS, dueBeat, lineSeconds, type Beat, type Line } from "./story";
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
 import { gainOf, orbsIn, touches, type Orb } from "./boosts";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
@@ -154,6 +155,8 @@ ui.innerHTML = `
   </nav>
   <div class="trip" id="trip" aria-hidden="true"><i id="trip-fill"></i><span style="left:33.3%"></span><span style="left:66.6%"></span><b id="trip-name">Twilight Shallows</b></div>
   <div class="canto" id="canto" aria-live="polite"><span class="cno" id="canto-no"></span><h2 id="canto-name"></h2><p class="cquote" id="canto-quote"></p><span class="csrc" id="canto-src"></span></div>
+  <div class="chapter" id="chapter" aria-hidden="true"><span id="ch-no"></span><h2 id="ch-title"></h2><p id="ch-sub"></p></div>
+  <p class="caption" id="caption" aria-live="polite"></p>
   <p class="whisper" id="whisper" aria-live="polite"></p>
   <div class="legend" id="legend" hidden></div>
   <p class="hint" id="hint" hidden></p>
@@ -450,6 +453,7 @@ function newRun(retry = false): void {
   idle = 0;
   juice.reset();
   renderer.setCinema(false);
+  storyReset();
   score.song.length = 0;
   renderer.resetTrail();
   lightEl.hidden = mode === "zen";
@@ -539,6 +543,125 @@ function showCanto(c: Canto, i: number): void {
   cantoEl.classList.add("on");
   window.clearTimeout(cantoTimer);
   cantoTimer = window.setTimeout(() => cantoEl.classList.remove("on"), 4800);
+}
+
+// ---------------------------------------------------------------- the Lamp Road
+
+const chapterEl = $("chapter");
+const captionEl = $("caption");
+const storyFired = new Set<string>();
+/** Beats begun this run but not yet finished: they only count as told once their lines have played. */
+const storyOpen = new Set<string>();
+let storyQueue: Line[] = [];
+let storyWait = 0;
+let storyShow = 0;
+let storyFinale = false;
+let chapterT = 0;
+
+const storyLive = (): boolean => save.story.on && mode === "journey" && !trial && !replay && started && !over && respawn < 0 && ending < 0;
+
+function storyReset(): void {
+  storyFired.clear();
+  storyOpen.clear();
+  storyQueue = [];
+  storyWait = 0;
+  storyShow = 0;
+  chapterT = 0;
+  storyFinale = false;
+  captionEl.classList.remove("on");
+  chapterEl.classList.remove("on");
+  renderer.setBeat(null);
+}
+
+function say(l: Line): void {
+  captionEl.replaceChildren();
+  if (l.who === "ember") {
+    const w = document.createElement("b");
+    w.textContent = "Ember";
+    captionEl.append(w);
+  }
+  const words = l.text.split(" ");
+  words.forEach((word, i) => {
+    const s = document.createElement("span");
+    s.textContent = word;
+    s.style.animationDelay = `${i * 80}ms`;
+    captionEl.append(s, " ");
+  });
+  captionEl.classList.remove("on");
+  void captionEl.offsetWidth;
+  captionEl.classList.add("on");
+  storyShow = lineSeconds(l);
+}
+
+function fireBeat(b: Beat): void {
+  storyFired.add(b.id);
+  storyOpen.add(b.id);
+  if (b.card) {
+    $("ch-no").textContent = b.card.no;
+    $("ch-title").textContent = b.card.title;
+    $("ch-sub").textContent = b.card.sub;
+    chapterEl.classList.remove("on");
+    void chapterEl.offsetWidth;
+    chapterEl.classList.add("on");
+    chapterT = b.finale ? 6 : 4.6;
+    renderer.setBeat(b.finale ? "drone" : "epic");
+    storyWait = Math.max(storyWait, 1.6);
+    buzz(10);
+  }
+  if (b.finale) storyFinale = true;
+  storyQueue.push(...b.lines);
+}
+
+function finishStory(): void {
+  storyFinale = false;
+  const first = save.story.lit === 0;
+  save.story.lit++;
+  if (first) save.bank += 100;
+  persist();
+  renderer.showBanner(first ? "The lamp is lit · +100 gems" : "The lamp is lit");
+  renderer.kick(0.5);
+  renderer.punchIn(0.1);
+  score.motif(0, true);
+  buzz([20, 40, 20, 40, 30]);
+}
+
+function storyUpdate(dt: number): void {
+  if (chapterT > 0) {
+    chapterT -= dt;
+    if (chapterT <= 0) {
+      chapterEl.classList.remove("on");
+      renderer.setBeat(null);
+    }
+  }
+  if (storyShow > 0) {
+    storyShow -= dt;
+    if (storyShow <= 0) {
+      captionEl.classList.remove("on");
+      storyWait = Math.max(storyWait, 0.7);
+    }
+    return;
+  }
+  if (storyWait > 0) {
+    storyWait -= dt;
+    return;
+  }
+  const next = storyQueue.shift();
+  if (next) say(next);
+  else if (chapterT <= 0) {
+    if (storyFinale) finishStory();
+    if (storyOpen.size) {
+      for (const id of storyOpen) if (!save.story.seen.includes(id)) save.story.seen.push(id);
+      storyOpen.clear();
+      persist();
+    }
+  }
+}
+
+function storyCheck(): void {
+  if (!storyLive()) return;
+  const b = dueBeat(spirit.x, save.story.seen, storyFired);
+  // A Canto card and a chapter card never share the screen: the chapter waits a moment.
+  if (b && !(b.card && cantoEl.classList.contains("on"))) fireBeat(b);
 }
 
 function enterCanto(i: number): void {
@@ -988,6 +1111,10 @@ if (import.meta.env.DEV) (window as unknown as { __tw: unknown }).__tw = {
       return o ? { x: o.x, kind: o.kind } : null;
     },
     nights: () => ({ ...save.nights, run: { ...nightRun } }),
+    story: (id: string) => {
+      const b = BEATS.find((x) => x.id === id);
+      if (b) fireBeat(b);
+    },
     bump: (k: Counter, n = 1) => {
       counters[k] += n;
     },
@@ -1527,6 +1654,8 @@ function openSettings(): void {
       <button data-act="sky">Sky: ${save.sky < 0 ? "changing" : STYLES[save.sky]}</button>
       <button data-act="lens">Lens: ${cap(save.lens)}</button>
       <button data-act="view">Camera: ${cap(save.view)}</button>
+      <button data-act="story" aria-pressed="${save.story.on}">Story ${save.story.on ? "on" : "off"}</button>
+      <button data-act="storyreset">Tell the story again</button>
       <button data-act="tips">Show tips again</button>
     </div>
     <h3>Where your runs end</h3>
@@ -1807,6 +1936,17 @@ panel.addEventListener("click", async (e) => {
       applyLooks();
       persist();
       openSettings();
+      break;
+    case "story":
+      save.story.on = !save.story.on;
+      if (!save.story.on) storyReset();
+      persist();
+      openSettings();
+      break;
+    case "storyreset":
+      save.story.seen = [];
+      persist();
+      toast("The story begins again.");
       break;
     case "view":
       save.view = VIEW_LIST[(VIEW_LIST.indexOf(save.view as (typeof VIEW_LIST)[number]) + 1) % VIEW_LIST.length];
@@ -2399,9 +2539,10 @@ function tick(dt: number): void {
   realmAt(spirit.x, hudMix);
   const realmNow = hudMix.k > 0.5 ? hudMix.b : hudMix.a;
   if (realmNow !== lastRealm) {
-    if (lastRealm >= 0 && started) renderer.showBanner(REALMS[realmNow].name);
+    if (lastRealm >= 0 && started && !(storyLive() && BEATS.some((b) => b.card && !save.story.seen.includes(b.id) && b.id === `c${realmNow + 1}`))) renderer.showBanner(REALMS[realmNow].name);
     lastRealm = realmNow;
   }
+  storyCheck();
   if (ev.crash && hazardsOn() && respawn < 0 && !rev.ended) {
     pitchChain = 0;
     renderer.shatter(spirit.x, spirit.y, [255, 210, 160]);
@@ -2595,6 +2736,7 @@ function frame(now: number): void {
     }
     if (started && !holding()) idle += dt;
     else idle = 0;
+    if (storyLive() || storyShow > 0 || chapterT > 0) storyUpdate(dt);
     const simDt = juice.consume(dt);
     slowT = Math.max(0, slowT - dt);
     acc += started && respawn < 0 ? simDt * scaleT * (slowT > 0 ? 0.45 : 1) : 0;

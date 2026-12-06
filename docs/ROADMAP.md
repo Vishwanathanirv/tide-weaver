@@ -17,3 +17,7 @@ Next: a campaign of Nights beyond seven, more secrets in the other realms.
 Ideas for each come from public-domain stories and from how games like Granny build fear out of sound, a simple loop and a pursuer you can hide from. Nothing here copies a character, a line or a map.
 
 Also built: a new rider (bare head, ponytail, split coat, sash) with jump moves (stretch, grab, star, flip) and knee-bend landings; nine camera angles (Chase, Close, Epic, Low, Drone, Track, Dutch, Ahead, Cinema; G cycles); and a swell per realm, so the base waves differ from realm to realm. Ghost version 12.
+
+Smoothness: `src/ease.ts` (easing curves, a critically damped follower, a spring, flowing noise). The camera's height and zoom follow with critical damping instead of an exponential ease, the shake flows instead of flickering, and the rider's board angle is filtered.
+
+The Lamp Road (`src/story.ts`): one original story across the five realms. A prologue, five chapter cards (a wide shot with letterbox bars), short captions from Ember (the voice in the lamp), and a finale in the Hollow that lights the lamp (+100 gems the first time). Journey mode only; a beat counts as told only once its lines have played; Settings can switch it off or tell it again. Never pauses the ride, never touches physics.

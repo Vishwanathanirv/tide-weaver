@@ -22,6 +22,8 @@ Free browser game by coralctrl. Vanilla TypeScript + Vite, Canvas 2D, Web Audio.
 - `src/temper.ts` adaptive ground: temper -1/0/1 from the last runs, scales realm ground, travels in the ghost (VERSION 11); the fifth realm, the Hollow, is in `realm.ts`/`terrain.ts`
 - `src/trials.ts` the nine Trials: one task each on a fixed wave (seed t-<id>), a limit and a par, stars by finish time; `main.ts` (trial section) wires the stats, the list and the result panel; Trials never touch bests, Nights or temper
 - `src/boosts.ts` Gale, Veil and Echo orbs (pure placement by slot, effects on light, score and the Hunter only); `src/nights.ts` the seven Nights and three endings (pure, saved as `nights`); Pixel lens locks the governor via `Governor.lock`
+- `src/ease.ts` easing, Damp (critically damped follower), Spring, flow noise: visual only
+- `src/story.ts` the Lamp Road: prologue, five chapter cards, Ember captions, the finale; pure data and rules, saved as `story`
 - `src/saga.ts` the Voyage: eleven Cantos (public-domain myths and books), goals, relics, whispers, save cleaning; pure data and rules, never touches physics. `world.ts` draws the Canto lanterns and the white bird; `main.ts` (voyage section) shows cards, the goal chip, relics and the log
 - `src/save.ts` dual-slot checksummed save vault, save codes
 - `src/main.ts` loop, input, UI panels, daily wave, auras, sharing

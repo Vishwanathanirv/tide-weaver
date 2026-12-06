@@ -9,6 +9,7 @@ import { cleanTrials, freshTrials, type TrialsSave } from "./trials";
 import { cleanTemper, freshTemper, type Temper } from "./temper";
 import { cleanNights, freshNights, type NightsSave } from "./nights";
 import { cleanSaga, freshSaga, type Saga } from "./saga";
+import { cleanStory, freshStory, type StorySave } from "./story";
 
 export const AURAS = ["ember", "tide", "moth", "comet", "lotus", "prism", "starlight"] as const;
 export type Aura = (typeof AURAS)[number];
@@ -77,6 +78,8 @@ export interface SaveData {
   saga: Saga;
   /** The seven Nights of Journey mode. */
   nights: NightsSave;
+  /** The Lamp Road: which story beats were told. */
+  story: StorySave;
   /** Stars and best times of the Trials. */
   trials: TrialsSave;
   /** Lamps of the Hollow found, ever. */
@@ -136,6 +139,7 @@ export function defaults(): SaveData {
     quests: deal(0),
     saga: freshSaga(),
     nights: freshNights(),
+    story: freshStory(),
     trials: freshTrials(),
     lamps: 0,
     temper: freshTemper(),
@@ -228,6 +232,7 @@ export function sanitize(raw: unknown): SaveData {
     quests: cleanQuests(r.quests, rank),
     saga: cleanSaga(r.saga),
     nights: cleanNights(r.nights),
+    story: cleanStory(r.story),
     trials: cleanTrials(r.trials),
     lamps: Math.min(9999, Math.max(0, Math.floor(num(r.lamps, 0)))),
     temper: cleanTemper(r.temper),

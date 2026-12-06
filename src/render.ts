@@ -5,6 +5,7 @@ import type { Look } from "./surfer";
 import { makeMix, realmAt, type RealmMix } from "./realm";
 import { MASTER_CONFIG } from "./config";
 import { mulberry32 } from "./rng";
+import { Damp, approach, flow } from "./ease";
 import type { CalloutKind } from "./juice";
 import { Surfer } from "./surfer";
 import { abyss, albatross, birds, cantoGates, caustics, caverns, meteors, deepLife, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, rails, shrines, thunderheads, whirls, type View } from "./world";
@@ -311,7 +312,13 @@ export class Renderer {
   private trail = new Float32Array(TRAIL_MAX * 2);
   private trailCap = 48;
   private look: Look = { scarf: 1, surgeReady: false, surgeOn: 0, crouch: 0, lean: 0, arms: 0, flex: 0, skin: "nomad", board: "wake", air: 0, land: 0, trick: 0, spin: 0 };
+  private beat: string | null = null;
+  private storyBars = false;
   private airT = 0;
+  private zoomD = new Damp(1);
+  private camYD = new Damp(0);
+  private visAngle = 0;
+  private visReady = false;
   private wasAir = false;
   private trickSeed = 7;
   private airVy = 0;
@@ -541,6 +548,12 @@ export class Renderer {
     this.punchIn(0.08);
   }
 
+  /** A story shot: overrides the chosen camera for a moment, with letterbox bars. */
+  setBeat(name: string | null): void {
+    this.beat = name;
+    this.storyBars = name !== null;
+  }
+
   /** Letterbox bars for LOCKED IN. */
   setCinema(on: boolean): void {
     this.barsTarget = on ? 1 : 0;
@@ -611,7 +624,7 @@ export class Renderer {
 
   /** The angle for a view name; "cinema" cuts between the others by what the rider is doing. */
   private angle(f: FrameState, alt: number): { k: number; ax: number; hz: number; roll: number; up: number } {
-    let n = this.viewName;
+    let n = this.beat ?? this.viewName;
     if (n === "cinema") {
       n = alt > 380 ? "epic" : this.diveK > 0.5 ? "close" : (["chase", "low", "track", "dutch"] as const)[Math.floor(f.time / 6.5) % 4];
     }
@@ -717,7 +730,6 @@ export class Renderer {
     const alt = Math.max(0, py - ground);
     // Close by default. Height and speed ease it back gently; a dive pushes in, a Surge pulls out
     // and LOCKED IN slowly pushes in with a drifting lean. Impacts punch it in for a moment.
-    const k = this.ready ? 1 - Math.exp(-f.dt * 3) : 1;
     const ease = (v: number, target: number, rate: number) => v + (target - v) * (this.ready ? 1 - Math.exp(-f.dt * rate) : 1);
     this.diveK = ease(this.diveK, f.holding && f.spirit.grounded ? 1 : 0, 5);
     this.surgeK = ease(this.surgeK, f.surge, 6);
@@ -737,7 +749,12 @@ export class Renderer {
     this.cUp += (cam.up - this.cUp) * ck;
     this.viewK = this.cK;
     this.horizon = this.baseHorizon + this.cHz;
-    this.zoom = lerp(this.zoom, clamp(this.base * 1.28, 0.6, 1.5) * targetZoom * shot * (1 - 0.3 * f.intro) * (1 - MASTER_CONFIG.camera.flowWiden * f.tier), k);
+    const zoomTarget = clamp(this.base * 1.28, 0.6, 1.5) * targetZoom * shot * (1 - 0.3 * f.intro) * (1 - MASTER_CONFIG.camera.flowWiden * f.tier);
+    if (this.ready) this.zoom = this.zoomD.step(zoomTarget, f.dt, 0.32);
+    else {
+      this.zoomD.snap(zoomTarget);
+      this.zoom = zoomTarget;
+    }
     // Look ahead: the faster you go, the further left the spirit sits.
     const speedN = clamp((f.speed - 500) / 2000, 0, 1);
     this.ax = ease(this.ax, 0.34 - 0.11 * speedN - 0.03 * this.surgeK + 0.16 * f.intro + this.cAx, 2);
@@ -748,13 +765,17 @@ export class Renderer {
     this.tilt *= Math.exp(-f.dt * 2.4);
     this.punch = Math.max(0, this.punch - f.dt * 0.35);
     this.scale = this.zoom * this.viewK * (1 + (f.reducedMotion ? 0 : this.punch));
-    this.bars += (this.barsTarget - this.bars) * (1 - Math.exp(-f.dt * 5));
+    this.bars += (Math.max(this.barsTarget, this.storyBars ? 1 : 0) - this.bars) * (1 - Math.exp(-f.dt * 5));
     this.camX = px + this.pan;
     const depth = Math.max(0, ground - py);
     const lead = clamp(f.spirit.vy * 0.11, -150, 150);
     // Past a modest height the camera rises with the spirit, so a thunderhead or a sky-rail never takes it off screen.
     const targetY = ground + Math.max(0, alt - 600) * 0.9 - depth * 0.85 + lead + (f.title ? 60 : 240) * f.intro + this.cUp;
-    this.camY = this.ready ? lerp(this.camY, targetY, 1 - Math.exp(-f.dt * 4)) : targetY;
+    if (this.ready) this.camY = this.camYD.step(targetY, f.dt, 0.26);
+    else {
+      this.camYD.snap(targetY);
+      this.camY = targetY;
+    }
     this.ready = true;
     this.fx.update(f.dt, f.time);
     this.glow = Math.max(0, this.glow - f.dt * 1.2);
@@ -763,7 +784,7 @@ export class Renderer {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.shake > 0 && !f.reducedMotion && f.shake > 0) {
       const a = this.shake * 6 * f.shake;
-      ctx.translate((Math.random() - 0.5) * a, (Math.random() - 0.5) * a);
+      ctx.translate(flow(f.time, 1) * a * 0.5, flow(f.time, 2) * a * 0.5);
     }
     this.shake = Math.max(0, this.shake - f.dt * 3);
 
@@ -1519,7 +1540,16 @@ export class Renderer {
         ctx.fill();
       }
     }
-    this.surfer.draw(ctx, x, y, s.angle, size, `${halo[0] | 0},${halo[1] | 0},${halo[2] | 0}`, f.holding && !s.grounded && !s.under, s.grounded, s.under, f.speed, f.dt, f.light, this.look);
+    // The board angle is filtered a little so a bumpy slope never makes the rider twitch.
+    if (!this.visReady) {
+      this.visAngle = s.angle;
+      this.visReady = true;
+    } else {
+      let d = s.angle - this.visAngle;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.visAngle += d * approach(f.dt, 26);
+    }
+    this.surfer.draw(ctx, x, y, this.visAngle, size, `${halo[0] | 0},${halo[1] | 0},${halo[2] | 0}`, f.holding && !s.grounded && !s.under, s.grounded, s.under, f.speed, f.dt, f.light, this.look);
     // Diving: chevrons under the spirit show that your press is pulling it down.
     if (f.holding) {
       const pulse = 0.55 + 0.45 * Math.sin(f.time * 14);
