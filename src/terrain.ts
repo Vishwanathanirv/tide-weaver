@@ -11,6 +11,10 @@ const CITY_S = 2.4;
 const ICE_A = 78;
 const ICE_E = 0.14;
 const HOL_A = 66;
+/** How much of the base swell each realm keeps: the Tides roll in full, the city is nearly flat between its stairs. */
+const SWELL = [1, 0.5, 0.3, 0.62, 0.4];
+const SWELL_W = [0, 0, 0, 0, 0];
+const SWELL_DW = [0, 0, 0, 0, 0];
 /** Second frequency of the Hollow, as a fraction of the first: round islands, never the same twice in a row. */
 const HOL_C = 0.43;
 
@@ -309,9 +313,23 @@ export class Terrain {
     return s * this.sf;
   }
 
+  /** The share of the base swell kept at x, and how it changes with x. */
+  private swell(x: number): [number, number] {
+    if (x < REALM_LEN - REALM_BLEND / 2) return [1, 0];
+    realmWeights(x, SWELL_W, SWELL_DW);
+    let f = 0;
+    let df = 0;
+    for (let i = 0; i < SWELL.length; i++) {
+      f += SWELL_W[i] * SWELL[i];
+      df += SWELL_DW[i] * SWELL[i];
+    }
+    return [f, df];
+  }
+
   private baseHeight(x: number): number {
     const m = (0.72 + 0.28 * Math.sin(this.modK * x + this.modP)) * this.grow(x);
-    return m * (this.a[0] * Math.sin(this.k[0] * x + this.p[0]) + this.a[1] * Math.sin(this.k[1] * x + this.p[1])) + this.a[2] * Math.sin(this.k[2] * x + this.p[2]) + this.kick(x) + this.shapeH(x);
+    const [F] = this.swell(x);
+    return F * (m * (this.a[0] * Math.sin(this.k[0] * x + this.p[0]) + this.a[1] * Math.sin(this.k[1] * x + this.p[1])) + this.a[2] * Math.sin(this.k[2] * x + this.p[2])) + this.kick(x) + this.shapeH(x);
   }
 
   private baseSlope(x: number): number {
@@ -322,7 +340,9 @@ export class Terrain {
     const dm = 0.28 * this.modK * Math.cos(this.modK * x + this.modP) * g + mod * this.growSlope(x);
     const base = this.a[0] * Math.sin(this.k[0] * x + this.p[0]) + this.a[1] * Math.sin(this.k[1] * x + this.p[1]);
     const dbase = this.a[0] * this.k[0] * Math.cos(this.k[0] * x + this.p[0]) + this.a[1] * this.k[1] * Math.cos(this.k[1] * x + this.p[1]);
-    return dm * base + m * dbase + this.a[2] * this.k[2] * Math.cos(this.k[2] * x + this.p[2]) + this.kickSlope(x) + this.shapeS(x);
+    const [F, dF] = this.swell(x);
+    const val = m * base + this.a[2] * Math.sin(this.k[2] * x + this.p[2]);
+    return F * (dm * base + m * dbase + this.a[2] * this.k[2] * Math.cos(this.k[2] * x + this.p[2])) + dF * val + this.kickSlope(x) + this.shapeS(x);
   }
 
   private progress(c: Collapse): number {

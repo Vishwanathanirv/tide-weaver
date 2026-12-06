@@ -81,7 +81,7 @@ describe("ghost codes", () => {
     expect(decode(ok)).toEqual(g);
     expect(decode(ok + "AA")).toBeNull();
     expect(decode("Cg" + ok.slice(2))).toBeNull();
-    expect(decode("DA" + ok.slice(2))).toBeNull();
+    expect(decode("DQ" + ok.slice(2))).toBeNull();
     expect(decode("AQ" + ok.slice(2))).toBeNull();
   });
 

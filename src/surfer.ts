@@ -22,6 +22,14 @@ export interface Look {
   skin: string;
   /** Board id: each one is its own shape. */
   board: string;
+  /** 0..1 eased while airborne. */
+  air: number;
+  /** 1 at touchdown, fading to 0: the knees take the landing. */
+  land: number;
+  /** Which move this jump gets: 0 stretch, 1 grab, 2 star, 3 flip. */
+  trick: number;
+  /** Cosmetic body rotation in radians (a flip). Physics never reads it. */
+  spin: number;
 }
 
 export class Surfer {
@@ -168,6 +176,11 @@ export class Surfer {
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(rot);
+    if (o.spin !== 0) {
+      ctx.translate(0, -11 * s);
+      ctx.rotate(-o.spin);
+      ctx.translate(0, 11 * s);
+    }
     // Energy board: a bright core with a soft glow and a wake of light underneath.
     ctx.globalCompositeOperation = "lighter";
     ctx.fillStyle = `rgba(${color},0.35)`;
@@ -194,14 +207,17 @@ export class Surfer {
     }
 
     // The rider: hooded, caped, boots fixed to the deck. Knees take the vertical acceleration.
-    const cr = tuck ? 0 : o.crouch;
+    const cr = tuck ? 0 : Math.min(1.5, o.crouch + o.land * 0.95);
+    const grab = o.trick === 1 && o.air > 0.4 && !tuck;
+    const star = o.trick === 2 && o.air > 0.4 && !tuck;
+    const lift = tuck ? 0 : o.air * (grab ? 3.6 : star ? 3 : 1.1);
     const lean = tuck ? 0 : o.lean * -4;
     const arms = tuck ? 0 : o.arms;
     const flex = tuck ? 0.5 : Math.max(-1, Math.min(1, o.flex));
     const hip = (tuck ? -10 : -15 + cr * 4) + flex * 3.4;
     const shoulder = tuck ? -18 : -25 + cr * 7 + flex * 2;
-    const BX = -6.5;
-    const FX = 6.5;
+    const BX = star ? -9.5 : grab ? -4.5 : -6.5 - o.land * 1.6;
+    const FX = star ? 9.5 : grab ? 7.5 : 6.5 + o.land * 1.6;
     const hx = lean * 0.3;
     const sxn = 1.5 + lean;
     const hcx = 2.5 + lean;
@@ -215,14 +231,22 @@ export class Surfer {
     const mid2X = (-6 - 9 * cs) * s;
     const sk = o.skin;
     ctx.fillStyle = sk === "ronin" ? "#34121a" : sk === "kitsune" ? "#2b1a12" : sk === "valkyrie" ? "#16233d" : "#171226";
+    // Coat: a fitted jacket that breaks into two long tails, one longer than the other, and a sash that streams behind.
     ctx.beginPath();
     ctx.moveTo((sxn + 2.5) * s, (shoulder - 1) * s);
-    ctx.quadraticCurveTo(mid2X, (shoulder - 3) * s + flutter * 0.2, tailX, tailY - 5 * s);
-    ctx.lineTo(tailX - 1.5 * s, tailY + 4 * s);
-    ctx.quadraticCurveTo(mid2X + 2 * s, (hip + 3) * s, (hx - 1) * s, (hip + 2) * s);
+    ctx.quadraticCurveTo(mid2X, (shoulder + 1) * s + flutter * 0.2, tailX, tailY - 3 * s);
+    ctx.lineTo(tailX + 5 * s, tailY + 1 * s + flutter * 0.4);
+    ctx.lineTo(tailX - 3 * s, tailY + 7 * s + flutter * 1.2);
+    ctx.quadraticCurveTo(mid2X + 2 * s, (hip + 4) * s, (hx - 1) * s, (hip + 2) * s);
     ctx.lineTo((sxn - 3) * s, (shoulder + 1) * s);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = `rgba(${color},0.85)`;
+    ctx.lineWidth = 1.5 * s;
+    ctx.beginPath();
+    ctx.moveTo(hx * s, (hip + 0.5) * s);
+    ctx.quadraticCurveTo(mid2X * 0.8, (hip + 5) * s + flutter * 0.5, tailX - 9 * s - 6 * cs * s, (hip + 7 + flex * 2) * s + flutter * 1.4);
+    ctx.stroke();
     // The body is built from solid, tapered shapes: thighs, shins, boots, a shaped torso, bent arms.
     const BODY = "#0c0a14";
     const EDGE = "#1d1830";
@@ -231,7 +255,7 @@ export class Surfer {
     const L2 = 8.2 * s;
     for (let k = 0; k < 2; k++) {
       const fx = (k === 0 ? BX : FX) * s;
-      const fy = -2.2 * s;
+      const fy = (-2.2 - lift) * s;
       const hxx = (hx + (k === 0 ? -2 : 2)) * s;
       const hyy = hip * s;
       let dx = hxx - fx;
@@ -256,11 +280,12 @@ export class Surfer {
       // Boot: a heel block and a toe cap planted on the deck.
       ctx.fillStyle = BODY;
       ctx.beginPath();
-      ctx.moveTo(fx - 3.4 * s, -2.9 * s);
-      ctx.lineTo(fx + 4.4 * s, -2.9 * s);
-      ctx.lineTo(fx + 4.9 * s, -1.0 * s);
-      ctx.lineTo(fx + 3.2 * s, -0.5 * s);
-      ctx.lineTo(fx - 3.6 * s, -0.5 * s);
+      const bl = lift * s;
+      ctx.moveTo(fx - 3.4 * s, -2.9 * s - bl);
+      ctx.lineTo(fx + 4.4 * s, -2.9 * s - bl);
+      ctx.lineTo(fx + 4.9 * s, -1.0 * s - bl);
+      ctx.lineTo(fx + 3.2 * s, -0.5 * s - bl);
+      ctx.lineTo(fx - 3.6 * s, -0.5 * s - bl);
       ctx.closePath();
       ctx.fill();
     }
@@ -305,6 +330,13 @@ export class Surfer {
     };
     if (tuck) {
       hand(7, hip + 2, BODY);
+    } else if (grab) {
+      // Rear hand reaches down to the deck, the front hand balances out.
+      hand(-3, -3.4 - lift, EDGE);
+      hand(15, shoulder + 3, BODY);
+    } else if (star) {
+      hand(-17, shoulder - 3, EDGE);
+      hand(19, shoulder - 4, BODY);
     } else {
       hand(-11 - 6 * arms, shoulder + 7 - 8 * arms, EDGE);
       hand(13 + 6 * arms, shoulder + 5 - 7 * arms, BODY);
@@ -319,17 +351,24 @@ export class Surfer {
     ctx.beginPath();
     ctx.ellipse((sxn + 0.4) * s, (shoulder + 0.4) * s, 3.6 * s, 2.6 * s, -0.5, Math.PI * 1.1, Math.PI * 1.9);
     ctx.stroke();
-    // Hood: a round cowl with a point swept back.
+    // Head: bare, with a headband and a long ponytail that streams back with the wind.
     ctx.fillStyle = "#0c0a14";
     ctx.beginPath();
-    ctx.arc(hcx * s, hcy * s, 4.9 * s, 0, Math.PI * 2);
+    ctx.arc(hcx * s, hcy * s, 4.5 * s, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = "#0c0a14";
+    ctx.lineWidth = 2.4 * s;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo((hcx - 3.6) * s, (hcy - 3) * s);
-    ctx.quadraticCurveTo((hcx - 8) * s, (hcy - 2.4 + flutter / s * 0.15) * s, (hcx - 10.5 - 3 * cs) * s, (hcy + 2.6) * s + flutter * 0.3);
-    ctx.lineTo((hcx - 3.4) * s, (hcy + 3.6) * s);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo((hcx - 3.6) * s, (hcy - 2.4) * s);
+    ctx.bezierCurveTo((hcx - 7) * s, (hcy - 3.6) * s, (hcx - 9 - 2 * cs) * s, (hcy - 1) * s, (hcx - 12 - 4 * cs) * s, (hcy + 2.6) * s + flutter * 0.5);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(${color},0.95)`;
+    ctx.lineWidth = 1.1 * s;
+    ctx.beginPath();
+    ctx.moveTo((hcx - 4.2) * s, (hcy - 1.2) * s);
+    ctx.lineTo((hcx + 4.2) * s, (hcy - 2.2) * s);
+    ctx.stroke();
     // Goggles: a dark lens across the face with a glint that slides with speed, and a strap.
     ctx.fillStyle = "#1b1424";
     ctx.beginPath();
@@ -419,15 +458,15 @@ export class Surfer {
     ctx.strokeStyle = "rgba(255,244,214,0.95)";
     ctx.beginPath();
     ctx.moveTo((hcx + 4.4) * s, (hcy + 1.4) * s);
-    ctx.arc(hcx * s, hcy * s, 4.9 * s, 0.25, -Math.PI * 1.05, true);
-    ctx.quadraticCurveTo((hcx - 8) * s, (hcy - 2.4) * s, (hcx - 10.5 - 3 * cs) * s, (hcy + 2.6) * s + flutter * 0.3);
+    ctx.arc(hcx * s, hcy * s, 4.5 * s, 0.25, -Math.PI * 1.05, true);
+    ctx.bezierCurveTo((hcx - 7) * s, (hcy - 3.6) * s, (hcx - 9 - 2 * cs) * s, (hcy - 1) * s, (hcx - 12 - 4 * cs) * s, (hcy + 2.6) * s + flutter * 0.5);
     ctx.stroke();
     ctx.strokeStyle = `rgba(${color},0.95)`;
     ctx.beginPath();
     ctx.moveTo((sxn + 5) * s, (shoulder + 1) * s);
     ctx.lineTo((sxn + 1) * s, (shoulder - 1.4) * s);
     ctx.lineTo((sxn - 2.5) * s, (shoulder - 0.6) * s);
-    ctx.quadraticCurveTo(mid2X, (shoulder - 3.4) * s + flutter * 0.2, tailX, tailY - 5 * s);
+    ctx.quadraticCurveTo(mid2X, (shoulder - 1.4) * s + flutter * 0.2, tailX, tailY - 3 * s);
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(8 * s, -2.7 * s);

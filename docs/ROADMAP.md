@@ -15,3 +15,5 @@ Hollow secrets: three Lamps hang high in every Hollow stretch, worth 1,500 flow 
 Next: a campaign of Nights beyond seven, more secrets in the other realms.
 
 Ideas for each come from public-domain stories and from how games like Granny build fear out of sound, a simple loop and a pursuer you can hide from. Nothing here copies a character, a line or a map.
+
+Also built: a new rider (bare head, ponytail, split coat, sash) with jump moves (stretch, grab, star, flip) and knee-bend landings; nine camera angles (Chase, Close, Epic, Low, Drone, Track, Dutch, Ahead, Cinema; G cycles); and a swell per realm, so the base waves differ from realm to realm. Ghost version 12.

@@ -310,7 +310,11 @@ export class Renderer {
   private seaN = 0;
   private trail = new Float32Array(TRAIL_MAX * 2);
   private trailCap = 48;
-  private look: Look = { scarf: 1, surgeReady: false, surgeOn: 0, crouch: 0, lean: 0, arms: 0, flex: 0, skin: "nomad", board: "wake" };
+  private look: Look = { scarf: 1, surgeReady: false, surgeOn: 0, crouch: 0, lean: 0, arms: 0, flex: 0, skin: "nomad", board: "wake", air: 0, land: 0, trick: 0, spin: 0 };
+  private airT = 0;
+  private wasAir = false;
+  private trickSeed = 7;
+  private airVy = 0;
   private shockX = new Float32Array(8);
   private shockY = new Float32Array(8);
   private shockAge = new Float32Array(8).fill(9);
@@ -347,6 +351,14 @@ export class Renderer {
   private bloomHead = 0;
   /** The camera view: how close it sits, on top of the speed-driven zoom. */
   private viewK = 1;
+  private viewName = "chase";
+  private baseHorizon = 0.74;
+  /** Eased camera offsets: sideways anchor, horizon height, roll, and a lift of the whole frame. */
+  private cAx = 0;
+  private cHz = 0;
+  private cRoll = 0;
+  private cUp = 0;
+  private cK = 1;
   private punch = 0;
   private bars = 0;
   private barsTarget = 0;
@@ -399,7 +411,8 @@ export class Renderer {
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
     this.base = clamp(Math.min(this.h / 820, this.w / 620), 0.5, 1.5);
-    this.horizon = this.w < this.h ? 0.66 : 0.74;
+    this.baseHorizon = this.w < this.h ? 0.66 : 0.74;
+    this.horizon = this.baseHorizon;
     this.moonX = this.w * 0.74;
     this.moonY = this.h * 0.22;
     const g = document.createElement("canvas");
@@ -592,8 +605,38 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
-  setView(k: number): void {
-    this.viewK = k;
+  setView(name: string): void {
+    this.viewName = name;
+  }
+
+  /** The angle for a view name; "cinema" cuts between the others by what the rider is doing. */
+  private angle(f: FrameState, alt: number): { k: number; ax: number; hz: number; roll: number; up: number } {
+    let n = this.viewName;
+    if (n === "cinema") {
+      n = alt > 380 ? "epic" : this.diveK > 0.5 ? "close" : (["chase", "low", "track", "dutch"] as const)[Math.floor(f.time / 6.5) % 4];
+    }
+    switch (n) {
+      case "close":
+        return { k: 1.3, ax: 0, hz: 0, roll: 0, up: 0 };
+      case "epic":
+        return { k: 0.72, ax: 0, hz: 0, roll: 0, up: 0 };
+      case "low":
+        // Near the water, looking up: the rider sits low and the sky takes the frame.
+        return { k: 1.18, ax: -0.02, hz: 0.12, roll: -0.03, up: -110 };
+      case "drone":
+        // High and wide, looking down on the line ahead.
+        return { k: 0.62, ax: -0.06, hz: -0.2, roll: 0, up: 320 };
+      case "track":
+        // Beside the rider, level, no look-ahead.
+        return { k: 1.05, ax: 0.16, hz: 0.02, roll: 0, up: 0 };
+      case "dutch":
+        return { k: 1.22, ax: 0.05, hz: 0.06, roll: 0.16, up: -30 };
+      case "ahead":
+        // From in front: the rider on the right, the way ahead filling the frame.
+        return { k: 0.95, ax: 0.3, hz: -0.04, roll: 0, up: 60 };
+      default:
+        return { k: 1, ax: 0, hz: 0, roll: 0, up: 0 };
+    }
   }
 
   punchIn(amount: number): void {
@@ -685,14 +728,23 @@ export class Renderer {
     // On the title the camera only drifts a little either side, so the surfer never leaves the frame.
     if (f.title) this.pan += ((f.reducedMotion ? 0 : 150 * Math.sin(f.time * 0.3)) - this.pan) * (1 - Math.exp(-f.dt * 2));
     else this.pan += (0 - this.pan) * (1 - Math.exp(-f.dt * 2.2));
+    const cam = this.angle(f, alt);
+    const ck = f.title ? 1 : 1 - Math.exp(-f.dt * 2.4);
+    this.cK += (cam.k - this.cK) * ck;
+    this.cAx += (cam.ax - this.cAx) * ck;
+    this.cHz += (cam.hz - this.cHz) * ck;
+    this.cRoll += ((f.reducedMotion ? 0 : cam.roll) - this.cRoll) * ck;
+    this.cUp += (cam.up - this.cUp) * ck;
+    this.viewK = this.cK;
+    this.horizon = this.baseHorizon + this.cHz;
     this.zoom = lerp(this.zoom, clamp(this.base * 1.28, 0.6, 1.5) * targetZoom * shot * (1 - 0.3 * f.intro) * (1 - MASTER_CONFIG.camera.flowWiden * f.tier), k);
     // Look ahead: the faster you go, the further left the spirit sits.
     const speedN = clamp((f.speed - 500) / 2000, 0, 1);
-    this.ax = ease(this.ax, 0.34 - 0.11 * speedN - 0.03 * this.surgeK + 0.16 * f.intro, 2);
+    this.ax = ease(this.ax, 0.34 - 0.11 * speedN - 0.03 * this.surgeK + 0.16 * f.intro + this.cAx, 2);
     // Roll with the path, a lean kicked by impacts, and a slow drift while LOCKED IN.
     const path = Math.atan2(f.spirit.vy, f.spirit.vx);
     const rollTarget = f.reducedMotion ? 0 : clamp(path * 0.16 + this.tilt + Math.sin(f.time * 0.45) * 0.035 * this.bars, -0.08, 0.08);
-    this.roll = ease(this.roll, rollTarget, 3.2);
+    this.roll = ease(this.roll, rollTarget + this.cRoll, 3.2);
     this.tilt *= Math.exp(-f.dt * 2.4);
     this.punch = Math.max(0, this.punch - f.dt * 0.35);
     this.scale = this.zoom * this.viewK * (1 + (f.reducedMotion ? 0 : this.punch));
@@ -701,7 +753,7 @@ export class Renderer {
     const depth = Math.max(0, ground - py);
     const lead = clamp(f.spirit.vy * 0.11, -150, 150);
     // Past a modest height the camera rises with the spirit, so a thunderhead or a sky-rail never takes it off screen.
-    const targetY = ground + Math.max(0, alt - 600) * 0.9 - depth * 0.85 + lead + (f.title ? 60 : 240) * f.intro;
+    const targetY = ground + Math.max(0, alt - 600) * 0.9 - depth * 0.85 + lead + (f.title ? 60 : 240) * f.intro + this.cUp;
     this.camY = this.ready ? lerp(this.camY, targetY, 1 - Math.exp(-f.dt * 4)) : targetY;
     this.ready = true;
     this.fx.update(f.dt, f.time);
@@ -1423,6 +1475,30 @@ export class Renderer {
     this.prevVy = s.vy;
     this.poseFlex += (clamp(ay / 1500, -1, 1) - this.poseFlex) * (1 - Math.exp(-f.dt * 10));
     this.look.flex = this.poseFlex;
+    {
+      // Jump animation: each jump rolls a move (stretch, grab, star, flip); the knees take the landing. Visual only.
+      const inAir = !s.grounded && !s.under && !s.rail && alt2 > 40;
+      if (inAir && !this.wasAir) {
+        this.trickSeed = (this.trickSeed * 1103515245 + 12345) >>> 0;
+        this.look.trick = (this.trickSeed >>> 16) % 4;
+        this.airT = 0;
+      }
+      if (inAir) {
+        this.airT += f.dt;
+        this.airVy = s.vy;
+      }
+      if (!inAir && this.wasAir && this.airT > 0.25) this.look.land = Math.min(1, 0.45 + Math.abs(this.airVy) / 1400);
+      this.wasAir = inAir;
+      this.look.air += ((inAir ? 1 : 0) - this.look.air) * (1 - Math.exp(-f.dt * (inAir ? 8 : 14)));
+      this.look.land = Math.max(0, this.look.land - f.dt * 3.2);
+      const flipT = this.look.trick === 3 && inAir && this.airT > 0.2 ? Math.PI * 2 * Math.min(1, (this.airT - 0.2) / 0.75) : 0;
+      if (flipT > 0 || this.look.spin === 0) this.look.spin = f.reducedMotion ? 0 : flipT;
+      else {
+        // Landed mid-turn: unwind to the nearest upright.
+        const r = this.look.spin % (Math.PI * 2);
+        this.look.spin = Math.abs(r) < 0.05 || Math.abs(r - Math.PI * 2) < 0.05 ? 0 : this.look.spin + ((r > Math.PI ? Math.PI * 2 : 0) - r) * (1 - Math.exp(-f.dt * 16));
+      }
+    }
     this.look.skin = f.skin ?? "nomad";
     this.look.board = f.board ?? "wake";
     this.look.crouch = this.poseCrouch;

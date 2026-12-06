@@ -809,7 +809,7 @@ function aberrate(): void {
 const LENSES = ["natural", "noir", "neon", "storybook", "vhs", "pixel"] as const;
 /** The Pixel lens renders this fraction of the screen and scales it up. */
 const PIXEL_SCALE = 0.3;
-const VIEWS: Record<string, number> = { chase: 1, close: 1.3, epic: 0.72 };
+const VIEW_LIST = ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"] as const;
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 function applyLooks(): void {
@@ -821,7 +821,7 @@ function applyLooks(): void {
     resize();
     renderer.fx.density = particleDensity();
   }
-  renderer.setView(VIEWS[save.view] ?? 1);
+  renderer.setView(save.view);
 }
 applyLooks();
 
@@ -1245,6 +1245,12 @@ window.addEventListener("keydown", (e) => {
     surgeNow();
   } else if (e.code === "KeyC") void saveClip();
   else if (e.code === "KeyM") toggleSound();
+  else if (e.code === "KeyG" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    save.view = VIEW_LIST[(VIEW_LIST.indexOf(save.view as (typeof VIEW_LIST)[number]) + 1) % VIEW_LIST.length];
+    applyLooks();
+    persist();
+    toast(`Camera: ${cap(save.view)}`);
+  }
   else if (e.code === "KeyH" && !e.repeat) openHowTo();
   else if (e.code === "KeyV" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && voyageKnown()) openVoyage();
   else if (e.code === "KeyR") document.body.classList.toggle("clean");
@@ -1803,7 +1809,7 @@ panel.addEventListener("click", async (e) => {
       openSettings();
       break;
     case "view":
-      save.view = save.view === "chase" ? "close" : save.view === "close" ? "epic" : "chase";
+      save.view = VIEW_LIST[(VIEW_LIST.indexOf(save.view as (typeof VIEW_LIST)[number]) + 1) % VIEW_LIST.length];
       applyLooks();
       persist();
       openSettings();
