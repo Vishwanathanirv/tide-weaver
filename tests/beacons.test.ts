@@ -69,3 +69,26 @@ describe("dangers", () => {
     expect(run(MAST_H + 400)).toBe("");
   });
 });
+
+describe("close calls", () => {
+  it("skimming a shark just above its bite pays once and is not a crash", () => {
+    const t = new Terrain(11, 0);
+    let b;
+    for (let c = 3; c < 600 && !b; c++) b = t.chunk(c).beasts.find((q) => q.kind === "shark");
+    const x = (b!.x0 + b!.x1) / 2;
+    const s = makeSpirit(t);
+    s.under = true;
+    s.x = s.px = x - 30;
+    s.y = s.py = beastY(b!, x) - 140;
+    s.vx = 400;
+    s.vy = 0;
+    const ev = makeEvents();
+    let grazes = 0;
+    for (let i = 0; i < 3; i++) {
+      step(s, t, true, ev, 1 / 60, true);
+      expect(ev.crash).toBe("");
+      if (ev.graze) grazes++;
+    }
+    expect(grazes).toBe(1);
+  });
+});

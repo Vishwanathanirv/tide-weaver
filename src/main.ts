@@ -2740,6 +2740,14 @@ function tick(dt: number): void {
     // A held frame, then straight back in: the sim waits 0.4 s while the picture stays on the miss.
     respawn = 0.4;
   }
+  if (ev.graze && !ev.crash) {
+    run.score += Math.round(180 * run.mult);
+    run.light = Math.min(1, run.light + 0.04);
+    renderer.callout("close call", "skill", spirit.x, spirit.y, false);
+    renderer.afterimage();
+    score.chime(9, 0.8);
+    buzz(18);
+  }
   // Module 2: dead-centre rings freeze the frame for 30 ms; callouts react to the move.
   const call = juice.react(ev, clock);
   if (juice.centreHit) {

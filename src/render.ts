@@ -786,7 +786,7 @@ export class Renderer {
     this.cUp += (cam.up - this.cUp) * ck;
     this.viewK = this.cK;
     this.horizon = this.baseHorizon + this.cHz;
-    const zoomTarget = clamp(this.base * 1.28, 0.6, 1.5) * targetZoom * shot * (1 - 0.3 * f.intro) * (1 - MASTER_CONFIG.camera.flowWiden * f.tier);
+    const zoomTarget = clamp(this.base * 1.28, 0.6, 1.5) * targetZoom * shot * (1 - 0.3 * f.intro) * (1 - MASTER_CONFIG.camera.flowWiden * f.tier) * (f.spirit.beast ? 0.88 : 1);
     if (this.ready) this.zoom = this.zoomD.step(zoomTarget, f.dt, 0.32);
     else {
       this.zoomD.snap(zoomTarget);

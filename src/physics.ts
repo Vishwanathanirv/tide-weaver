@@ -38,6 +38,8 @@ export interface StepEvents {
   ringCenter: number;
   /** A ring went by just outside reach this step. */
   nearMiss: boolean;
+  /** A shark or mast was skimmed without a hit: a risk-reward moment. */
+  graze: boolean;
   /** Angle between flight path and slope at the last landing, in radians. */
   landMiss: number;
   /** Full backflips completed on a clean landing this step. */
@@ -128,6 +130,8 @@ export interface Spirit {
   beast?: Beast | null;
   beastT?: number;
   beastCd?: number;
+  /** The creature last skimmed, so one pass pays once. */
+  grazeX?: number;
 }
 
 export const BLESS_TIME = 8;
@@ -161,7 +165,7 @@ export function makeSpirit(terrain: Terrain, dive = DIVE, flip = FLIP_RATE, reac
 }
 
 export function makeEvents(): StepEvents {
-  return { takeoff: false, landing: null, apex: false, ring: 0, ringX: 0, ringY: 0, ringCenter: 0, nearMiss: false, landMiss: 0, flips: 0, crash: "", plunge: false, breach: false, gem: 0, gemX: 0, gemY: 0, split: false, thread: false, railOn: false, railOff: false, shrine: false, blessing: false, whirlIn: false, whirlOut: false, storm: false, rune: false };
+  return { takeoff: false, landing: null, apex: false, ring: 0, ringX: 0, ringY: 0, ringCenter: 0, nearMiss: false, graze: false, landMiss: 0, flips: 0, crash: "", plunge: false, breach: false, gem: 0, gemX: 0, gemY: 0, split: false, thread: false, railOn: false, railOff: false, shrine: false, blessing: false, whirlIn: false, whirlOut: false, storm: false, rune: false };
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -495,6 +499,7 @@ export function step(s: Spirit, t: Terrain, holding: boolean, ev: StepEvents, dt
   ev.apex = false;
   ev.ring = 0;
   ev.nearMiss = false;
+  ev.graze = false;
   ev.flips = 0;
   ev.crash = "";
   ev.plunge = false;
@@ -665,7 +670,13 @@ export function step(s: Spirit, t: Terrain, holding: boolean, ev: StepEvents, dt
         if (s.x < b.x0 || s.x > b.x1) continue;
         const yb = beastY(b, s.x);
         if (b.kind === "shark" && s.under && s.y < yb + 24 && s.y > yb - 90) ev.crash = "shark";
-        else if (b.kind === "boat" && !s.under && Math.min(s.px, s.x) - 16 <= (b.x0 + b.x1) / 2 && Math.max(s.px, s.x) + 16 >= (b.x0 + b.x1) / 2 && s.y > yb && s.y < yb + MAST_H) ev.crash = "mast";
+        else if (b.kind === "shark" && s.under && s.y <= yb - 90 && s.y > yb - 190 && s.grazeX !== b.x0) {
+          s.grazeX = b.x0;
+          ev.graze = true;
+        } else if (b.kind === "boat" && !s.under && s.y >= yb + MAST_H && s.y < yb + MAST_H + 110 && Math.abs(s.x - (b.x0 + b.x1) / 2) < 60 && s.grazeX !== b.x0) {
+          s.grazeX = b.x0;
+          ev.graze = true;
+        } else if (b.kind === "boat" && !s.under && Math.min(s.px, s.x) - 16 <= (b.x0 + b.x1) / 2 && Math.max(s.px, s.x) + 16 >= (b.x0 + b.x1) / 2 && s.y > yb && s.y < yb + MAST_H) ev.crash = "mast";
       }
     }
   }
