@@ -159,7 +159,7 @@ ui.innerHTML = `
     <button id="b-help" aria-label="How to play" data-tip="How to play · H">${icon(ICON.help)}</button>
     <button id="b-pause" aria-label="Pause" data-tip="Pause · P">${icon(ICON.pause)}</button>
   </nav>
-  <div class="trip" id="trip" aria-hidden="true"><i id="trip-fill"></i><span style="left:33.3%"></span><span style="left:66.6%"></span><b id="trip-name">Twilight Shallows</b></div>
+  <div class="trip" id="trip" aria-hidden="true"><i id="trip-fill"></i><span style="left:33.3%"></span><span style="left:66.6%"></span><span class="bk" style="left:50%"></span><u id="trip-dot"></u><b id="trip-name">Twilight Shallows</b></div>
   <div class="canto" id="canto" aria-live="polite"><span class="cno" id="canto-no"></span><h2 id="canto-name"></h2><p class="cquote" id="canto-quote"></p><span class="csrc" id="canto-src"></span></div>
   <div class="chapter" id="chapter" aria-hidden="true"><span id="ch-no"></span><h2 id="ch-title"></h2><p id="ch-sub"></p></div>
   <p class="caption" id="caption" aria-live="polite"></p>
@@ -177,6 +177,8 @@ ui.innerHTML = `
     <button data-pill="zen">Zen</button>
     <button data-pill="trials">Trials</button>
     <button data-pill="goals">Goals</button>
+    <button data-pill="auras">Auras</button>
+    <button data-pill="help">How to play</button>
     <button data-pill="voyage" id="voyagepill" hidden>Voyage</button>
     <button data-pill="workshop">Workshop</button>
     <button data-pill="chest" id="chestpill" hidden>Daily chest</button>
@@ -193,6 +195,7 @@ const lightFill = $("light-fill");
 const multEl = $("mult");
 const chainEl = $("chain");
 const tripFill = $("trip-fill");
+const tripDot = $("trip-dot");
 const tripName = $("trip-name");
 const bestEl = $("best");
 const beaconEl = $("beacon");
@@ -2272,6 +2275,8 @@ pills.addEventListener("click", (e) => {
   if (p === "voyage") openVoyage();
   else if (p === "trials") openTrials();
   else if (p === "goals") openGoals();
+  else if (p === "auras") openAuras();
+  else if (p === "help") openHowTo();
   else if (p === "workshop") openWorkshop();
   else if (p === "journey" || p === "zen" || p === "daily") {
     switchMode(p);
@@ -3156,6 +3161,7 @@ function frame(now: number): void {
   const showClip = clips.active && performance.now() < clipUntil;
   if (clipBtn.hidden === showClip) clipBtn.hidden = !showClip;
   tripFill.style.transform = `scaleX(${Math.min(1, spirit.distance / 30000)})`;
+  tripDot.style.left = `${Math.min(1, spirit.distance / 30000) * 100}%`;
   realmAt(spirit.x, hudMix);
   const bn = REALMS[hudMix.k > 0.5 ? hudMix.b : hudMix.a].name;
   if (tripName.textContent !== bn) tripName.textContent = bn;

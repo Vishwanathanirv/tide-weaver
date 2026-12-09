@@ -1486,3 +1486,87 @@ body.cab #game {
 @media (prefers-reduced-motion: reduce) {
   .warn.on { animation: none; }
 }
+
+/* HUD and title clarity */
+.hud {
+  isolation: isolate;
+}
+.hud::before {
+  content: "";
+  position: absolute;
+  inset: -28px -70px -36px -34px;
+  z-index: -1;
+  background: radial-gradient(ellipse at 32% 42%, rgba(10, 6, 22, 0.5), rgba(10, 6, 22, 0) 72%);
+  pointer-events: none;
+}
+.light {
+  width: 164px;
+  height: 8px;
+  margin-top: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(10, 6, 22, 0.35);
+}
+.light.low {
+  animation: gaugeAlert 0.7s ease-in-out infinite alternate;
+}
+@keyframes gaugeAlert {
+  from { box-shadow: inset 0 0 0 1px rgba(255, 120, 100, 0.6), 0 0 6px rgba(255, 90, 70, 0.4); }
+  to { box-shadow: inset 0 0 0 1px rgba(255, 120, 100, 0.9), 0 0 16px rgba(255, 90, 70, 0.9); }
+}
+.canto {
+  top: 16%;
+}
+.canto .cquote {
+  font-size: clamp(11px, 1.8vw, 13.5px);
+}
+.canto.on ~ .chapter,
+.canto.on ~ .toast,
+.canto.on ~ .whisper {
+  opacity: 0 !important;
+}
+.trip {
+  height: 5px;
+  box-shadow: 0 0 12px rgba(255, 220, 160, 0.25);
+}
+.trip span.bk {
+  top: -4px;
+  height: 13px;
+  background: #ffd9a0;
+}
+#trip-dot {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 12px 3px rgba(255, 214, 150, 0.9);
+  pointer-events: none;
+}
+.titling .whisper {
+  top: calc(47% + 58px);
+  bottom: auto;
+}
+.tag {
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transition: opacity 0.6s;
+}
+body:not(.titling) .tag {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Title: sound and full screen only. In a run: sound, pause, full screen. The rest wait behind More. */
+#b-aura,
+#b-daily,
+#b-help,
+.titling #b-pause {
+  display: none;
+}
+.controls button svg {
+  stroke-width: 1.75;
+}
+.controls button {
+  min-width: 44px;
+  min-height: 44px;
+}

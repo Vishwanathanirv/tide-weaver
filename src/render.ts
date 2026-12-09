@@ -1336,6 +1336,8 @@ export class Renderer {
         for (const sign of split ? [1, -1] : [0]) {
         const x = this.sx(r.x);
         const y = this.sy(r.y + sign * off);
+        // The title sky stays clear so the name and the prompt never meet a ring.
+        if (f.title && y < this.h * 0.52 && Math.abs(x - this.w / 2) < this.w * 0.46) continue;
         const breathe = 1 + 0.05 * Math.sin(f.time * 3 + r.x);
         const rad = r.r * this.scale * breathe * (split ? 0.7 : 1);
         ctx.globalCompositeOperation = "lighter";
@@ -2029,9 +2031,13 @@ export class Renderer {
       ctx.font = `500 ${size * 0.2}px ui-rounded, system-ui, sans-serif`;
       ctx.letterSpacing = `${size * 0.12}px`;
       ctx.globalAlpha = a * (0.6 + 0.3 * Math.sin(f.time * 2.4));
+      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowOffsetY = 2;
+      ctx.shadowBlur = 12;
       ctx.fillText("HOLD TO BEGIN", w / 2 + size * 0.06, h * 0.3 + size * 0.75 + bob);
     }
     ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
     ctx.shadowColor = "transparent";
     ctx.letterSpacing = "0px";
     ctx.globalAlpha = 1;
@@ -2303,7 +2309,8 @@ export class Renderer {
       const a = Math.min(1, c.life * 2.5);
       const col = c.kind === "clean" ? "159,255,224" : c.kind === "inches" ? "255,210,122" : c.kind === "skill" ? "255,154,208" : "255,255,255";
       ctx.save();
-      ctx.translate(this.sx(c.x), this.sy(c.y) - 58 - age * 22);
+      // Callouts keep clear of the HUD in the top-left corner.
+      ctx.translate(Math.max(this.sx(c.x), this.w * 0.2), this.sy(c.y) - 58 - age * 22);
       ctx.scale(pop, pop);
       ctx.font = c.kind === "lock" ? "800 30px ui-rounded, system-ui, sans-serif" : c.big ? "800 24px ui-rounded, system-ui, sans-serif" : "800 18px ui-rounded, system-ui, sans-serif";
       ctx.letterSpacing = c.kind === "lock" ? "6px" : "1px";
