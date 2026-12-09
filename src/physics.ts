@@ -665,7 +665,7 @@ export function step(s: Spirit, t: Terrain, holding: boolean, ev: StepEvents, dt
         if (s.x < b.x0 || s.x > b.x1) continue;
         const yb = beastY(b, s.x);
         if (b.kind === "shark" && s.under && s.y < yb + 24 && s.y > yb - 90) ev.crash = "shark";
-        else if (b.kind === "boat" && !s.under && Math.abs(s.x - (b.x0 + b.x1) / 2) < 16 && s.y > yb && s.y < yb + MAST_H) ev.crash = "mast";
+        else if (b.kind === "boat" && !s.under && Math.min(s.px, s.x) - 16 <= (b.x0 + b.x1) / 2 && Math.max(s.px, s.x) + 16 >= (b.x0 + b.x1) / 2 && s.y > yb && s.y < yb + MAST_H) ev.crash = "mast";
       }
     }
   }

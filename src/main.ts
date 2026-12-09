@@ -1042,6 +1042,12 @@ function tryRevive(): boolean {
   if (!reviveReady || beaconLit < 0 || mode !== "journey" || trial) return false;
   reviveReady = false;
   const x = beaconX(beaconLit);
+  const back = Math.max(0, spirit.x - x);
+  spirit.distance = Math.max(0, spirit.distance - back);
+  if (tideStart >= 0 && !tideDone) {
+    tideStart = spirit.frames;
+    tideBase = x - 900;
+  }
   spirit.x = spirit.px = x;
   spirit.y = spirit.py = terrain.height(x) + 320;
   spirit.vx = 760;
@@ -1051,6 +1057,8 @@ function tryRevive(): boolean {
   spirit.rail = null;
   spirit.whirl = null;
   spirit.beast = null;
+  spirit.beastCd = 0.7;
+  spirit.speed = 760;
   spirit.combo = 0;
   run.light = REVIVE_LIGHT;
   run.ended = false;
