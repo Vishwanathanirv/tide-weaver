@@ -281,7 +281,7 @@
   css.textContent =
     "#cc-calm{position:fixed;inset:0;z-index:8000;pointer-events:none;opacity:0;transition:opacity 1.6s ease;" +
     "background:linear-gradient(rgba(255,230,204,.055),rgba(255,230,204,.055)),radial-gradient(ellipse 80% 60% at 50% 38%,rgba(255,206,150,.10),rgba(255,206,150,0) 70%),radial-gradient(ellipse 120% 100% at 50% 50%,rgba(0,0,0,0) 55%,rgba(24,10,8,.34) 100%);mix-blend-mode:normal}" +
-    "#cc-calm.on{opacity:1}#cc-calm i{position:absolute;inset:0;background:radial-gradient(ellipse 70% 55% at 50% 42%,rgba(255,222,176,.07),rgba(255,222,176,0) 72%);animation:ccbreathe 10s ease-in-out infinite}" +
+    "#cc-calm.on{opacity:1}#cc-calm i{position:absolute;inset:0;will-change:opacity;background:radial-gradient(ellipse 70% 55% at 50% 42%,rgba(255,222,176,.07),rgba(255,222,176,0) 72%);animation:ccbreathe 10s ease-in-out infinite}" +
     "@keyframes ccbreathe{0%,100%{opacity:.15}45%{opacity:1}}" +
     "@media (prefers-reduced-motion:reduce){#cc-calm i{animation:none;opacity:.5}}" +
     "";
