@@ -432,6 +432,15 @@ export class Score {
     return this.t0 + this.slot * GRID;
   }
 
+  /** Seconds from now to the nearest quarter-note beat of the score (1 if the sound is not running). */
+  beatOffset(): number {
+    const ctx = this.ctx;
+    if (!ctx) return 1;
+    const beat = GRID * 2;
+    const r = (ctx.currentTime - this.t0) % beat;
+    return Math.min(r, beat - r);
+  }
+
   note(degree: number, instrument: number, velocity = 1, later = 0): void {
     this.remember(degree);
     const ctx = this.ctx;

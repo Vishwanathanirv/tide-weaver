@@ -2428,6 +2428,12 @@ function tick(dt: number): void {
   if (ev.flips >= 2 && (ev.landing === "perfect" || ev.landing === "good")) counters.doubleFlip++;
   counters.km = Math.floor(spirit.distance / 10000);
   counters.tier = run.tier;
+  // In time: land a clean dive on the beat of the music and the ride answers with a little extra light and score.
+  if ((ev.landing === "perfect" || ev.landing === "good") && mode !== "zen" && score.beatOffset() < 0.085) {
+    run.score += 40 + 25 * Math.min(8, spirit.combo);
+    run.light = Math.min(1, run.light + 0.03);
+    renderer.callout("in time", "clean", spirit.x, spirit.y + 70, true);
+  }
   if (ev.landing) {
     const impact = Math.min(1, (Math.sin(ev.landMiss) * sp) / 900);
     if (ev.landing === "rough" || impact > 0.5) {

@@ -25,6 +25,10 @@ A coralctrl game. Free, in the browser, no sign-up. Play: https://wind-weaver.co
 
 The first two runs are quiet: just the controls on screen. Cards and asks begin on the third.
 
+## In time
+
+The music keeps a steady beat. Land a clean dive on it and the ride answers: a little extra light and score, and a quiet "in time" mark. There is no metronome on screen. You hear it.
+
 ## Art styles
 
 Fifteen traditional ways to see the dunes, plus Natural and Noir: Sumi-e, Ukiyo-e, Persian Miniature, Madhubani, Gond, Paper-Cut, Codex, Tomb Painting, Batik, Dot Painting, Illuminated, Tapestry, Tarot, Shadow Theatre and Celtic Knot. The lens button cycles them. The default, Surprise, draws a different one for every ride.
