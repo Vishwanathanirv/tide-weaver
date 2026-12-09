@@ -33,7 +33,7 @@
     "#cc-dock{position:fixed;left:8px;top:calc(50% - 21px);z-index:9000;display:grid;gap:8px}" +
     "#cc-dock #cc-fs{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));opacity:.8}" +
     "html[data-game=wind] #cc-dock #cc-fs{width:44px;height:44px;border-color:rgba(255,226,200,.28);background:rgba(26,15,12,.55);backdrop-filter:blur(10px)}html[data-game=wind] .controls{right:max(66px,calc(env(safe-area-inset-right) + 52px))!important}" +
-    "html[data-game=driftlight] .tools{right:60px!important}@media (max-width:700px){html[data-game=driftlight] #cc-dock #cc-fs{right:10px;top:10px}html[data-game=driftlight] .tools{right:52px!important}}" +
+    "html[data-game=driftlight] .tools{right:60px!important}@media (max-width:700px),(pointer:coarse){html[data-game=driftlight] #cc-dock #cc-fs{right:10px;top:10px;width:40px;height:40px}html[data-game=driftlight] .tools{right:58px!important}}" +
     "#cc-dock button{width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.07);color:rgba(255,255,255,.9);padding:0;display:grid;place-items:center;cursor:pointer;opacity:.55;transition:opacity .2s;-webkit-tap-highlight-color:transparent}" +
     "#cc-dock button:hover,#cc-dock button:active,#cc-dock button:focus-visible{opacity:1}#cc-dock svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
     "#cc-fb{position:fixed;inset:0;z-index:99998;display:none;place-items:center;background:rgba(5,8,14,.72);padding:16px}#cc-fb.on{display:grid}" +
@@ -134,9 +134,14 @@
   }
 
   // ---- full screen: a tap on a phone starts the big picture, landscape if the device allows it
+  var noteEl = null, noteT = 0;
+  function note(t) {
+    if (!noteEl) { noteEl = document.createElement("div"); noteEl.style.cssText = "position:fixed;right:14px;top:66px;z-index:9001;max-width:240px;padding:10px 14px;border-radius:12px;background:rgba(10,10,14,.86);color:#f3ecdc;font:13px/1.4 system-ui,sans-serif;pointer-events:none;transition:opacity .4s;opacity:0"; document.body.appendChild(noteEl); }
+    noteEl.textContent = t; noteEl.style.opacity = "1"; clearTimeout(noteT); noteT = setTimeout(function () { noteEl.style.opacity = "0"; }, 3200);
+  }
   function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
   function toggleFull() {
-    var el = document.documentElement;
+    if (!canFull) { note("For full screen: Share, then Add to Home Screen"); return; }
     try {
       if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
       else enterFull();
@@ -148,10 +153,15 @@
     if (!f) return;
     try {
       var p = f.call(el);
-      var lock = function () { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {}); } catch (e) {} };
-      if (p && p.then) p.then(lock, function () {}); else lock();
+      if (p && p.catch) p.catch(function () {});
     } catch (e) { /* not allowed */ }
   }
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* not supported */ }
+  // In-app browsers report the new size late after a turn: ask the game to measure again.
+  function remeasure() { [60, 250, 600, 1200].forEach(function (d) { setTimeout(function () { window.dispatchEvent(new Event("resize")); }, d); }); }
+  window.addEventListener("orientationchange", remeasure);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", remeasure);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { window.dispatchEvent(new Event("resize")); });
   var coarse = window.matchMedia && matchMedia("(pointer: coarse)").matches;
   if (coarse) {
     var once = function () { window.removeEventListener("pointerup", once, true); if (!isFull()) enterFull(); };
@@ -160,7 +170,7 @@
   var FS_IN = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', FS_OUT = '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
   function fsIcon() { var b = dock.querySelector("#cc-fs"); if (b) { b.innerHTML = isFull() ? FS_OUT : FS_IN; b.title = isFull() ? "Exit full screen" : "Full screen"; } }
   document.addEventListener("fullscreenchange", fsIcon); document.addEventListener("webkitfullscreenchange", fsIcon);
-  if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) { var fsb = dock.querySelector("#cc-fs"); fsb.style.display = "none"; }
+  var canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 
   // ---- anonymous play counts: one start per visit, then active seconds
   var dnt = navigator.doNotTrack === "1" || window.doNotTrack === "1";
@@ -194,13 +204,11 @@
 
 /*
  * Calm: a warm breathing light and a soft hum that sit on top of the game. Nothing in the game is removed.
- * One button in the left dock turns it off. The hum follows the game's own mute.
+ * Always on. The hum follows the game's own mute.
  */
 (function () {
   "use strict";
-  var KEY = "cc-calm";
   var on = true;
-  try { on = localStorage.getItem(KEY) !== "0"; } catch (e) { /* private mode */ }
   var muted = false;
   var states = [];
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -276,23 +284,13 @@
     "#cc-calm.on{opacity:1}#cc-calm i{position:absolute;inset:0;background:radial-gradient(ellipse 70% 55% at 50% 42%,rgba(255,222,176,.07),rgba(255,222,176,0) 72%);animation:ccbreathe 10s ease-in-out infinite}" +
     "@keyframes ccbreathe{0%,100%{opacity:.15}45%{opacity:1}}" +
     "@media (prefers-reduced-motion:reduce){#cc-calm i{animation:none;opacity:.5}}" +
-    "#cc-dock #cc-cb.on{opacity:1;border-color:rgba(255,214,170,.85);color:#ffd9ad}";
+    "";
   document.head.appendChild(css);
   var veil = document.createElement("div");
   veil.id = "cc-calm"; veil.setAttribute("aria-hidden", "true"); veil.innerHTML = "<i></i>";
-  var btn = document.createElement("button");
-  btn.id = "cc-cb"; btn.setAttribute("aria-label", "Calm"); btn.title = "Calm: warm light and a soft hum";
-  btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 21c-4-3-7-6-7-10a4.5 4.5 0 0 1 7-3.5A4.5 4.5 0 0 1 19 11c0 4-3 7-7 10z"/></svg>';
-  function paint() { veil.classList.toggle("on", on); btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
-  btn.addEventListener("click", function () {
-    on = !on;
-    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) { /* ignore */ }
-    paint(); apply();
-  });
+  function paint() { veil.classList.toggle("on", on); }
   function mount() {
     document.body.appendChild(veil);
-    var dock = document.getElementById("cc-dock");
-    if (dock) dock.insertBefore(btn, dock.firstChild);
     paint();
   }
   document.body ? mount() : document.addEventListener("DOMContentLoaded", mount);
