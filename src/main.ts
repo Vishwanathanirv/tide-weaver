@@ -936,7 +936,7 @@ function aberrate(): void {
   aberT = window.setTimeout(() => document.body.classList.remove("cab"), 140);
 }
 
-const LENSES = ["natural", "noir", "neon", "storybook", "vhs", "pixel", "manga"] as const;
+const LENSES = ["natural", "noir", "manga"] as const;
 /** The Pixel lens renders this fraction of the screen and scales it up. */
 const PIXEL_SCALE = 0.3;
 const VIEW_LIST = ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"] as const;
@@ -1699,7 +1699,6 @@ function openSettings(): void {
     <p class="song" aria-label="Runs ended per 250 m">${endsStrip()}</p>
     <p class="small">Each bar is 250 m, left to right. Stays on this device.</p>
     <label class="slider">Screen shake <input type="range" id="shake" min="0" max="100" value="${Math.round(save.shake * 100)}"></label>
-    ${clipsSupported() ? `<div class="row"><button data-act="clips" aria-pressed="${save.clips}">Clip recorder ${save.clips ? "on" : "off"} · C saves the last 10 s</button></div>` : ""}
     <h3>Progress</h3>
     <label class="field">Save code<textarea id="code" rows="3" spellcheck="false" placeholder="Paste a save code here to load it"></textarea></label>
     <div class="row">
