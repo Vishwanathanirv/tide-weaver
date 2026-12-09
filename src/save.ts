@@ -215,7 +215,7 @@ export function sanitize(raw: unknown): SaveData {
     flashes: r.flashes !== false,
     haptics: r.haptics !== false,
     sights: Array.isArray(r.sights) ? [...new Set(r.sights.filter((v): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 100))].slice(0, 20) : [],
-    lens: typeof r.lens === "string" && ["surprise", "natural", "noir", "sumi", "ukiyo", "persian", "madhubani", "gond", "papercut", "codex", "egypt", "batik", "dots", "manuscript", "tapestry", "tarot", "shadow", "celtic"].includes(r.lens) ? r.lens : "surprise",
+    lens: typeof r.lens === "string" && ["surprise", "natural", "noir", "cel", "sumi", "ukiyo", "persian", "madhubani", "gond", "papercut", "codex", "egypt", "batik", "dots", "manuscript", "tapestry", "tarot", "shadow", "celtic"].includes(r.lens) ? r.lens : "surprise",
     view: typeof r.view === "string" && ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"].includes(r.view) ? r.view : "chase",
     dread: r.dread !== false,
     playStats: r.playStats !== false,
