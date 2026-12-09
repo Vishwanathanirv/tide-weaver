@@ -498,7 +498,7 @@ export class Terrain {
       for (let i = 0; i < n; i++) {
         const x = x0 + 200 + r() * (RING_CHUNK - 400);
         const trick = biome === 1 && r() < 0.6 && !lagoon;
-        ch.rings.push(mkRing(x, this.gb(x) + 230 + r() * 420, 48, trick));
+        ch.rings.push(mkRing(x, this.gb(x) + 230 + r() * 405, 48, trick));
       }
       // The abyss: gems in the deep and warm jets that push you up.
       const gems = 1 + Math.floor(r() * 3);

@@ -2336,7 +2336,8 @@ export class Renderer {
       ctx.font = "500 13px ui-serif, Georgia, serif";
       ctx.fillStyle = `rgba(255,255,255,${a * 0.85})`;
       ctx.letterSpacing = "6px";
-      ctx.fillText(this.banner.text.toUpperCase(), w / 2, h * 0.16);
+      // Sits a clear 10px above the Canto card, which starts at 16% of the height.
+      ctx.fillText(this.banner.text.toUpperCase(), w / 2, Math.max(22, h * 0.16 - 26));
       ctx.letterSpacing = "0px";
     }
     ctx.textAlign = "start";
