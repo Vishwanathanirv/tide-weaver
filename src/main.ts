@@ -11,7 +11,6 @@ import { ECLIPSE_FROM, ECLIPSE_TO, eclipseK, lagoonFog, stormK } from "./events"
 import { TIDE_AT, tideState, tideX } from "./tide";
 import { Pulse } from "./pulse";
 import { Juice } from "./juice";
-import { Boons } from "./wboons";
 import { BOARDS, MAX_LEVEL, SCARVES, SKINS, UPGRADES, boardOf, drainOf, pullOf, scarfOf, startSpeedOf, surgeCoolOf, surgeCostOf } from "./gear";
 import { GEMS_PER_GOAL, GEMS_PER_RANK, allDone, check, deal, QUEST_IDS, emptyCounters, questText, type Counter, type Counters } from "./quests";
 import { Rival } from "./rival";
@@ -398,7 +397,6 @@ function newRun(retry = false): void {
   // Dev only: ?streak=N starts with that streak, to look at the escort craft.
   if (import.meta.env.DEV && params.get("streak")) spirit.combo = Number(params.get("streak"));
   run = makeRun(mode, tip !== -1, drainOf(save.up.vessel));
-  boons.clear();
   counters = emptyCounters();
   resetSaga();
   resetHunt();
@@ -1409,36 +1407,6 @@ function toast(text: string): void {
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => toastEl.classList.remove("on"), 2600);
 }
-
-const boons = new Boons();
-function applyBoons(): void {
-  run.vessel = drainOf(save.up.vessel) * boons.vessel();
-  run.scoreMul = boons.scoreMul();
-  run.landBonus = boons.landBonus();
-  run.ringBonus = boons.ringBonus();
-}
-
-/** At a realm border on a Journey ride: choose one of three. */
-function draftBoon(): void {
-  if (over || paused || !started) return;
-  const o = boons.offer(Math.random);
-  if (!o.length) return;
-  openPanel(`<h2>Choose a boon</h2><div class="boons">${o.map((b, i) => `<button class="boon" data-boon="${i}"><i>${i + 1}</i><b>${b.name}</b><small>${b.text}</small>${boons.stack(b.id) > 0 ? `<em>Level ${boons.stack(b.id) + 1}</em>` : "<em>New</em>"}</button>`).join("")}</div>`);
-  panel.querySelectorAll<HTMLElement>("[data-boon]").forEach((b) =>
-    b.addEventListener("click", () => {
-      boons.add(o[Number(b.dataset.boon)].id);
-      applyBoons();
-      if (o[Number(b.dataset.boon)].id === "spare") run.spare = 1;
-      toast(`${o[Number(b.dataset.boon)].name}`);
-      resume();
-    }),
-  );
-}
-
-window.addEventListener("keydown", (e) => {
-  if (!/^Digit[1-3]$/.test(e.code) || scrim.hidden) return;
-  panel.querySelectorAll<HTMLElement>("[data-boon]")[Number(e.code.slice(5)) - 1]?.click();
-});
 
 function openPanel(html: string): void {
   paused = true;
@@ -2589,7 +2557,6 @@ function tick(dt: number): void {
   const realmNow = hudMix.k > 0.5 ? hudMix.b : hudMix.a;
   if (realmNow !== lastRealm) {
     if (lastRealm >= 0 && started && !(storyLive() && BEATS.some((b) => b.card && !save.story.seen.includes(b.id) && b.id === `c${realmNow + 1}`))) renderer.showBanner(REALMS[realmNow].name);
-    if (started && mode === "journey" && !trial && lastRealm >= 0 && !quiet()) window.setTimeout(draftBoon, 1400);
     lastRealm = realmNow;
   }
   storyCheck();

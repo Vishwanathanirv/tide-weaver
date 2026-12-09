@@ -92,18 +92,3 @@ describe("save migration", () => {
     expect(s.bestDistance).toBe(0);
   });
 });
-
-import { Boons } from "../src/wboons";
-describe("boons", () => {
-  it("offers three, stacks, and the second lamp is single", () => {
-    const b = new Boons();
-    expect(b.offer(Math.random)).toHaveLength(3);
-    b.add("spare");
-    b.add("spare");
-    expect(b.stack("spare")).toBe(1);
-    for (let i = 0; i < 5; i++) b.add("oil");
-    expect(b.stack("oil")).toBe(3);
-    expect(b.vessel()).toBeLessThan(0.7);
-    for (let i = 0; i < 30; i++) expect(b.offer(Math.random).some((x) => x.id === "spare" || x.id === "oil")).toBe(false);
-  });
-});
