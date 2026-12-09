@@ -30,7 +30,10 @@
     "#cc-splash .w{font:800 clamp(22px,5.4vw,40px)/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.42em;text-indent:.42em;text-transform:lowercase;opacity:0;animation:ccfade 1s .55s ease forwards}" +
     "#cc-splash .t{font:600 11px/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.38em;text-indent:.38em;text-transform:uppercase;opacity:0;color:" + THEME.coral + ";animation:ccfade 1s 1s ease forwards}" +
     "@keyframes ccdraw{to{stroke-dashoffset:0}}@keyframes ccfade{to{opacity:.95}}" +
-    "#cc-dock{position:fixed;left:8px;top:50%;transform:translateY(-50%);z-index:9000;display:grid;gap:8px}" +
+    "#cc-dock{position:fixed;left:8px;top:calc(50% - 21px);z-index:9000;display:grid;gap:8px}" +
+    "#cc-dock #cc-fs{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));opacity:.8}" +
+    "html[data-game=wind] #cc-dock #cc-fs{width:44px;height:44px;border-color:rgba(255,226,200,.28);background:rgba(26,15,12,.55);backdrop-filter:blur(10px)}html[data-game=wind] .controls{right:max(66px,calc(env(safe-area-inset-right) + 52px))!important}" +
+    "html[data-game=driftlight] .tools{right:60px!important}@media (max-width:700px){html[data-game=driftlight] #cc-dock #cc-fs{right:10px;top:10px}html[data-game=driftlight] .tools{right:52px!important}}" +
     "#cc-dock button{width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.07);color:rgba(255,255,255,.9);padding:0;display:grid;place-items:center;cursor:pointer;opacity:.55;transition:opacity .2s;-webkit-tap-highlight-color:transparent}" +
     "#cc-dock button:hover,#cc-dock button:active,#cc-dock button:focus-visible{opacity:1}#cc-dock svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
     "#cc-fb{position:fixed;inset:0;z-index:99998;display:none;place-items:center;background:rgba(5,8,14,.72);padding:16px}#cc-fb.on{display:grid}" +
@@ -154,6 +157,9 @@
     var once = function () { window.removeEventListener("pointerup", once, true); if (!isFull()) enterFull(); };
     window.addEventListener("pointerup", once, true);
   }
+  var FS_IN = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>', FS_OUT = '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+  function fsIcon() { var b = dock.querySelector("#cc-fs"); if (b) { b.innerHTML = isFull() ? FS_OUT : FS_IN; b.title = isFull() ? "Exit full screen" : "Full screen"; } }
+  document.addEventListener("fullscreenchange", fsIcon); document.addEventListener("webkitfullscreenchange", fsIcon);
   if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) { var fsb = dock.querySelector("#cc-fs"); fsb.style.display = "none"; }
 
   // ---- anonymous play counts: one start per visit, then active seconds

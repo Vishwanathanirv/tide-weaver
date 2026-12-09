@@ -344,7 +344,6 @@ export class Renderer {
   private ready = false;
   private ridge = new Float32Array(512);
   private sea = new Float32Array(512);
-  private seaN = 0;
   private trail = new Float32Array(TRAIL_MAX * 2);
   private trailCap = 48;
   private look: Look = { scarf: 1, surgeReady: false, surgeOn: 0, crouch: 0, lean: 0, arms: 0, flex: 0, skin: "nomad", board: "wake", air: 0, land: 0, trick: 0, spin: 0 };
@@ -859,7 +858,6 @@ export class Renderer {
     this.ringsLayer(f);
     this.runes(f);
     this.seaLayer(f, wt);
-    this.underwater(f, wt);
     leviathan(this.view, f.terrain, f.time);
     whirls(this.view, f.terrain, f.time);
     this.view.ctx = ctx;
@@ -1202,7 +1200,6 @@ export class Renderer {
     const { ctx, w, h } = this;
     const step = 6;
     const n = Math.min(255, Math.ceil(w / step) + 2);
-    this.seaN = n;
     const calm = f.reducedMotion ? 0.3 : 1;
     for (let i = 0; i < n; i++) {
       const x = i * step - 4;
@@ -1319,33 +1316,6 @@ export class Renderer {
       ctx.ellipse(this.sx(wv.x), this.sy(wv.y) + 4, 20 + t * 220 * this.scale, 4 + t * 26 * this.scale, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-  }
-
-  /** Warm motes of dust drifting under the sand. */
-  private underwater(f: FrameState, wt: number[]): void {
-    const amount = (wt[TW] * 0.4 + wt[MOON] + wt[AUR] + wt[INK] * 0.15 + wt[PAPER] * 0.1) * this.fx.density;
-    if (amount < 0.02 || this.seaN === 0) return;
-    const { ctx, w, h } = this;
-    const step = 6;
-    ctx.globalCompositeOperation = "lighter";
-    const c = wt[MOON] > 0.4 ? "170,190,255" : "255,196,130";
-    for (let i = 0; i < 46; i++) {
-      const span = w + 60;
-      const x = (((hash(i) * span - this.camX * (0.4 + hash(i + 50) * 0.5) * this.scale + f.time * 8) % span) + span) % span - 30;
-      const idx = clamp(Math.round((x + 4) / step), 0, this.seaN - 1);
-      const surf = this.sea[idx * 2 + 1];
-      const room = Math.max(30, h - surf - 30);
-      const depth = 20 + hash(i + 7) * room;
-      const y = surf + depth + Math.sin(f.time * 0.6 + i) * 6;
-      if (y > h) continue;
-      const tw = 0.5 + 0.5 * Math.sin(f.time * (0.8 + hash(i + 3)) + i * 2);
-      const a = amount * tw * Math.max(0, 1 - depth / (room + 40)) * 0.55;
-      ctx.fillStyle = `rgba(${c},${a * 0.3})`;
-      ctx.fillRect(x - 3, y - 3, 6, 6);
-      ctx.fillStyle = `rgba(${c},${a})`;
-      ctx.fillRect(x - 1, y - 1, 2, 2);
-    }
-    ctx.globalCompositeOperation = "source-over";
   }
 
   private ringsLayer(f: FrameState): void {
