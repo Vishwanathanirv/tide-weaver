@@ -49,8 +49,27 @@ The ground changes character every 1.6 km and melts into the next, so no two str
 - **The Dunes:** a gentle climb and a steep lee, blowing sand, a Worm's ringed back.
 - **The Rain City:** terraced rooftops and ramps, neon on wet air, towers and masts.
 - **The Glass Reach:** sharp ridges of ice, snow, spires and bergs.
+- **The Hollow:** caverns and lantern light under the world.
 
 Five skies cross every realm (Dusk, Night, Haze, Noon, Storm). Set-pieces ride on top: sand vortices, stone gates, sky-rails, storm updrafts, the storm wall at 3 km, the Worm at 5 km and every 5, the eclipse at 8 km. At the end of each kilometre an oasis: calm, no traps, extra rings and gems.
+
+## Creatures to ride
+
+Huge creatures lie in each realm. Dive onto one and the board locks on; hold to run faster along its back, let go to leap off. Their places come from the seed, so a ghost rides the same ones.
+
+- **Sea Dragon:** on the sea bed in the Tides, 1,600 m long.
+- **Sharks and boats:** on the waves. Ride them, or take care: swim into a shark or fly into a mast and the ride is lost (not in Zen).
+- **Sand Worm** in the Dunes, **Airship** in the Rain City, **Ice Whale** in the Glass Reach, **Lantern Ray** in the Hollow.
+
+Skim a shark or a mast without touching it and it pays a close-call bonus. Each creature has its own sound.
+
+## Beacons and fading light
+
+A lantern tower stands every 2 km from 1.5 km. Passing one relights you and saves your place. If the light dies before the next, the last beacon pulls you back once with light (Journey only). The HUD shows the next beacon and whether you are safe. On a miss the picture holds for a moment and shows how far the next beacon is.
+
+## Streak and sharing
+
+Riding on consecutive days builds a streak; every third day earns a Streak Freeze, which covers one missed day (two kept at most). Flow tiers are Drifter, Lucid, Mythic and Ascendant. The end screen can copy the result, and when you beat a ghost you raced from a link it offers a revenge link that carries your ride back. No account, no server.
 
 ## The Hunter
 
@@ -119,7 +138,7 @@ Everything is synthesised at run time. The score sits in D minor: a slow four-ch
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # physics, run rules, terrain, saves, music, the Voyage
+npm test           # physics, run rules, terrain, creatures, beacons, streak, saves, music, the Voyage (232 tests)
 npm run build      # type-check and build to dist/
 ```
 
