@@ -945,9 +945,9 @@ function aberrate(): void {
   aberT = window.setTimeout(() => document.body.classList.remove("cab"), 140);
 }
 
-const ART = ["cel", "sumi","ukiyo","persian","madhubani","gond","papercut","codex","egypt","batik","dots","manuscript","tapestry","tarot","shadow","celtic"] as const;
+const ART = ["cel", "sumi","ukiyo","persian","madhubani","gond","papercut","codex","egypt","batik","manuscript","tapestry","tarot","shadow","celtic"] as const;
 const LENSES = ["surprise", "natural", "noir", ...ART] as const;
-const LENS_NAMES: Record<string, string> = { surprise: "Surprise", natural: "Natural", noir: "Noir", cel: "Cel-Shaded", sumi: "Sumi-e", ukiyo: "Ukiyo-e", persian: "Persian Miniature", madhubani: "Madhubani", gond: "Gond", papercut: "Paper-Cut", codex: "Codex", egypt: "Tomb Painting", batik: "Batik", dots: "Dot Painting", manuscript: "Illuminated", tapestry: "Tapestry", tarot: "Tarot", shadow: "Shadow Theatre", celtic: "Celtic Knot" };
+const LENS_NAMES: Record<string, string> = { surprise: "Surprise", natural: "Natural", noir: "Noir", cel: "Cel-Shaded", sumi: "Sumi-e", ukiyo: "Ukiyo-e", persian: "Persian Miniature", madhubani: "Madhubani", gond: "Gond", papercut: "Paper-Cut", codex: "Codex", egypt: "Tomb Painting", batik: "Batik", manuscript: "Illuminated", tapestry: "Tapestry", tarot: "Tarot", shadow: "Shadow Theatre", celtic: "Celtic Knot" };
 /** The art style this ride wears when the lens is Surprise. */
 let lensNow: string = "natural";
 /** The Pixel lens renders this fraction of the screen and scales it up. */
