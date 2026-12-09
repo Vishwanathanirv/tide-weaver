@@ -9,6 +9,15 @@
   var THEME = G === "wind" ? { bg: "#1a0f0c", fg: "#ffe2c8", coral: "#ff8a5c", glow: "rgba(255,138,92,0.35)" } : { bg: "#0b0f14", fg: "#f3ecdc", coral: "#ff6f61", glow: "rgba(255,111,97,0.35)" };
   var sid = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4);
   var params = new URLSearchParams(location.search);
+  // Cloudflare Web Analytics: add each site's token here once it is created in the dashboard.
+  var CF = { driftlight: "", wind: "" };
+  if (CF[G] && !(navigator.doNotTrack === "1")) {
+    var cfs = document.createElement("script");
+    cfs.defer = true;
+    cfs.src = "https://static.cloudflareinsights.com/beacon.min.js";
+    cfs.setAttribute("data-cf-beacon", JSON.stringify({ token: CF[G] }));
+    document.head.appendChild(cfs);
+  }
 
   var css = document.createElement("style");
   css.textContent =
