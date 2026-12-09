@@ -4,6 +4,10 @@ A hooded rider crosses broken worlds on a glowing board. Hold to dive down a slo
 
 A coralctrl game. Free, in the browser, no sign-up. Play: https://wind-weaver.coralctrl.workers.dev/
 
+## Feedback and stats
+
+A coralctrl opening plays first. The speech-bubble button on the left edge sends written feedback, and the next button toggles full screen (phones go full screen on the first tap). Play counts, minutes and country are counted anonymously: no names, cookies or IP addresses, and Do Not Track is respected. Cloudflare Web Analytics is also enabled.
+
 ## Play
 
 | Input | Action |
