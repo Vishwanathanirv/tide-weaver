@@ -1,5 +1,6 @@
 import { CANTOS, ROMAN } from "./saga";
 import { BEAST_STEP, type Beast, type BeastKind } from "./beasts";
+import { BEACON_H } from "./beacons";
 import { makeMix, realmAt } from "./realm";
 import { MASTER_CONFIG } from "./config";
 import { GATE_HEIGHT, LEV_EVERY, METEOR_SETTLE, RING_CHUNK, WHIRL_R, gateShut, railY, spikeUp, BEAT_STEPS, type Rail, type Terrain } from "./terrain";
@@ -1912,4 +1913,57 @@ function drawBeast(v: View, t: Terrain, b: Beast, time: number, s: number, on: b
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/** Beacon towers: a stone pillar with a lantern. Unlit ones are a cold ember; lit ones throw a warm column of light. */
+export function beacons(v: View, t: Terrain, time: number, list: readonly { x: number; lit: boolean }[]): void {
+  if (!list.length) return;
+  const { ctx } = v;
+  const s = Math.max(0.6, v.scale);
+  for (const b of list) {
+    const x = v.sx(b.x);
+    if (x < -200 || x > v.w + 200) continue;
+    const base = v.sy(t.height(b.x));
+    const top = v.sy(t.height(b.x) + BEACON_H);
+    ctx.save();
+    if (b.lit) {
+      ctx.globalCompositeOperation = "lighter";
+      const beam = ctx.createLinearGradient(0, top, 0, top - 520 * s);
+      beam.addColorStop(0, "rgba(255,214,140,0.34)");
+      beam.addColorStop(1, "rgba(255,214,140,0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(x - 16 * s, top);
+      ctx.lineTo(x - 52 * s, top - 520 * s);
+      ctx.lineTo(x + 52 * s, top - 520 * s);
+      ctx.lineTo(x + 16 * s, top);
+      ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    }
+    // Pillar: a tapering stone shaft on a wider base.
+    ctx.fillStyle = b.lit ? "rgb(120,96,78)" : "rgb(78,84,98)";
+    ctx.beginPath();
+    ctx.moveTo(x - 15 * s, base + 4 * s);
+    ctx.lineTo(x - 7 * s, top);
+    ctx.lineTo(x + 7 * s, top);
+    ctx.lineTo(x + 15 * s, base + 4 * s);
+    ctx.fill();
+    ctx.fillStyle = b.lit ? "rgb(90,70,58)" : "rgb(58,62,74)";
+    ctx.fillRect(x - 20 * s, base - 4 * s, 40 * s, 10 * s);
+    ctx.fillRect(x - 12 * s, top - 6 * s, 24 * s, 8 * s);
+    // Lantern cage.
+    ctx.strokeStyle = b.lit ? "rgb(255,226,170)" : "rgb(150,160,180)";
+    ctx.lineWidth = 2 * s;
+    ctx.strokeRect(x - 9 * s, top - 30 * s, 18 * s, 24 * s);
+    const flick = b.lit ? 0.85 + 0.15 * Math.sin(time * 9 + b.x) : 0.35;
+    ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(x, top - 18 * s, 0, x, top - 18 * s, (b.lit ? 54 : 20) * s);
+    g.addColorStop(0, b.lit ? `rgba(255,222,150,${0.9 * flick})` : `rgba(150,190,255,${flick * 0.7})`);
+    g.addColorStop(1, "rgba(255,200,120,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, top - 18 * s, (b.lit ? 54 : 20) * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }

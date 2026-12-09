@@ -443,6 +443,15 @@ a:focus-visible {
 .mult[data-tier="2"] { color: #ffd39a; }
 .mult[data-tier="3"] { color: #ffb3f0; text-shadow: 0 0 12px rgba(255, 179, 240, 0.6); }
 
+.beacon {
+  margin-top: 2px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #ffd9a0;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
 .best {
   margin-top: 2px;
   font-size: 12px;

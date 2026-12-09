@@ -19,6 +19,8 @@ export interface Beast {
 }
 
 export const BEAST_STEP = 40;
+/** How far above its deck a boat's mast reaches (it knocks a flier out of the sky). */
+export const MAST_H = 300;
 
 export const BEAST_NAME: Record<BeastKind, string> = {
   dragon: "the Sea Dragon",

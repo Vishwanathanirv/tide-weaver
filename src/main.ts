@@ -28,6 +28,7 @@ import { rollStory, BEATS, dueBeat, lineSeconds, type Beat, type Line } from "./
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
 import { gainOf, orbsIn, touches, type Orb } from "./boosts";
 import { BEAST_NAME } from "./beasts";
+import { BEACON_GAIN, REVIVE_LIGHT, beaconIndexAt, beaconX, beaconsIn } from "./beacons";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
 import { REALMS, realmAt, makeMix, realmOrder, setRealmOrder } from "./realm";
 import { ODDITIES, landmarkX } from "./world";
@@ -144,6 +145,7 @@ ui.innerHTML = `
     <div class="mult" id="mult"></div>
     <div class="chain" id="chain" aria-live="polite"></div>
     <div class="best" id="best"></div>
+    <div class="beacon" id="beacon"></div>
     <div class="ghostbar" id="ghostbar" hidden></div>
     <ul class="goalbar" id="goalbar" aria-label="Goals"></ul>
     <div class="voyage" id="voyage" hidden><span class="vname" id="voyage-name"></span><span class="vgoal" id="voyage-goal"></span></div>
@@ -191,6 +193,7 @@ const chainEl = $("chain");
 const tripFill = $("trip-fill");
 const tripName = $("trip-name");
 const bestEl = $("best");
+const beaconEl = $("beacon");
 const hintEl = $("hint");
 const scrim = $("scrim");
 const panel = $("panel");
@@ -1004,6 +1007,77 @@ let echoLeft = 0;
 const orbBuf: Orb[] = [];
 const orbView: { x: number; y: number; kind: string; a: number }[] = [];
 
+/** Beacons: the last one passed this run, and whether it can still pull the rider back once. */
+let beaconLit = -1;
+let reviveReady = false;
+let lightWarned = false;
+const beaconBuf: number[] = [];
+const beaconView: { x: number; lit: boolean }[] = [];
+
+function beaconStep(): void {
+  if (mode === "zen" || trial) return;
+  const n = beaconIndexAt(spirit.x);
+  if (n > beaconLit) {
+    beaconLit = n;
+    reviveReady = mode === "journey";
+    lightWarned = false;
+    run.light = Math.min(1, run.light + BEACON_GAIN);
+    run.score += 500;
+    const x = beaconX(n);
+    renderer.pulse(x, terrain.height(x) + 460, 1.6);
+    renderer.fx.burst(x, terrain.height(x) + 460, 40, 520, [255, 214, 140], 0, 1);
+    score.boost("lamp");
+    whisper(`Beacon ${n + 1}. The light holds.${reviveReady ? " It will catch you once." : ""}`);
+    buzz(30);
+  }
+  if (!lightWarned && run.light < 0.2 && started && !over) {
+    lightWarned = true;
+    whisper(reviveReady ? "The light is failing. The last beacon will catch you." : "The light is failing. Find the next beacon.");
+  }
+  if (run.light > 0.45) lightWarned = false;
+}
+
+/** The light is gone: the last beacon pulls the rider back, once, with some light. */
+function tryRevive(): boolean {
+  if (!reviveReady || beaconLit < 0 || mode !== "journey" || trial) return false;
+  reviveReady = false;
+  const x = beaconX(beaconLit);
+  spirit.x = spirit.px = x;
+  spirit.y = spirit.py = terrain.height(x) + 320;
+  spirit.vx = 760;
+  spirit.vy = 0;
+  spirit.grounded = false;
+  spirit.under = false;
+  spirit.rail = null;
+  spirit.whirl = null;
+  spirit.beast = null;
+  spirit.combo = 0;
+  run.light = REVIVE_LIGHT;
+  run.ended = false;
+  run.cause = "";
+  if (hunter.active) hunter.gap = Math.min(GAP_MAX - 150, hunter.gap + 1500);
+  recValid = false;
+  renderer.pulse(x, spirit.y, 1.6);
+  renderer.shatter(x, spirit.y, [255, 214, 140]);
+  whisper("The beacon pulls you back. The light returns.");
+  buzz([20, 40, 20]);
+  return true;
+}
+
+function beaconText(): string {
+  if (!started || over || mode === "zen" || trial) return "";
+  const d = Math.max(0, beaconX(beaconLit + 1) - spirit.x) / 10000;
+  return `${beaconLit >= 0 ? `Beacon ${beaconLit + 1} held · ` : ""}next ${d.toFixed(1)} km${reviveReady ? " · safe" : ""}`;
+}
+
+function beaconsForFrame(): typeof beaconView {
+  beaconView.length = 0;
+  if (mode === "zen" || trial) return beaconView;
+  beaconsIn(spirit.x - 1500, spirit.x + 3200, beaconBuf);
+  for (const n of beaconBuf) beaconView.push({ x: beaconX(n), lit: n <= beaconLit });
+  return beaconView;
+}
+
 function boostStep(dt: number): void {
   if (trial && !trial.orbs) return;
   echoLeft = Math.max(0, echoLeft - dt);
@@ -1041,6 +1115,9 @@ function resetHunt(): void {
   trialT = airT = underT = 0;
   trialResult = null;
   orbsTaken.clear();
+  beaconLit = -1;
+  reviveReady = false;
+  lightWarned = false;
   nightRun.hid = nightRun.outran = nightRun.boosts = 0;
   nightRun.caught = nightRun.scored = false;
   echoLeft = 0;
@@ -2324,6 +2401,7 @@ function tick(dt: number): void {
   sagaStep();
   huntStep(dt);
   boostStep(dt);
+  beaconStep();
   if (ev.beastOn) {
     renderer.pulse(spirit.x, spirit.y, 1.2);
     score.boost("gale");
@@ -2603,7 +2681,7 @@ function tick(dt: number): void {
     aberrate();
     renderer.swing(0.07);
     recordBest();
-    const why = ev.crash === "spike" ? "on a crystal spike" : ev.crash === "gate" ? "into a stone gate" : "landing upside down";
+    const why = ev.crash === "spike" ? "on a crystal spike" : ev.crash === "gate" ? "into a stone gate" : ev.crash === "shark" ? "into a shark" : ev.crash === "mast" ? "into a boat's mast" : "landing upside down";
     toast(`Lost the landing, ${why} · ${(spirit.distance / 10000).toFixed(2)} km`);
     chain.length = 0;
     chainPts = 0;
@@ -2696,6 +2774,7 @@ function tick(dt: number): void {
     persist();
   }
 
+  if (rev.ended && tryRevive()) rev.ended = false;
   if (rev.ended) {
     endFrame = spirit.frames;
     gameplay(false);
@@ -2939,6 +3018,7 @@ function frame(now: number): void {
     hunter: hunter.active && hunter.gap < GAP_MAX ? hunter : null,
     orbs: started && !over && mode !== "zen" && (!trial || trial.orbs) ? orbsForFrame() : [],
     echo: echoLeft,
+    beacons: started && !over ? beaconsForFrame() : [],
   });
   if (clips.active) drawClip();
   if (hudFrame++ % 6 === 0) {
@@ -2969,6 +3049,8 @@ function frame(now: number): void {
   realmAt(spirit.x, hudMix);
   const bn = REALMS[hudMix.k > 0.5 ? hudMix.b : hudMix.a].name;
   if (tripName.textContent !== bn) tripName.textContent = bn;
+  const bt = beaconText();
+  if (beaconEl.textContent !== bt) beaconEl.textContent = bt;
   const ct = chain.length ? chainText() : "";
   if (chainEl.textContent !== ct) chainEl.textContent = ct;
 

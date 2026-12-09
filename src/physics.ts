@@ -6,7 +6,7 @@ export const DIVE = 2.1;
 export const MIN_SPEED = 230;
 export const MAX_SPEED = 2600;
 export const STEP = 1 / 60;
-import { beastSlope, beastY, type Beast } from "./beasts";
+import { MAST_H, beastSlope, beastY, type Beast } from "./beasts";
 /** Backflip speed while holding in the air: one full turn in about 0.87 s. */
 export const FLIP_RATE = 7.2;
 /** How fast the board settles back towards the flight path once you let go. */
@@ -24,7 +24,7 @@ export const MAX_DEPTH = 420;
 const TAU = Math.PI * 2;
 
 export type Landing = "perfect" | "good" | "rough";
-export type Crash = "" | "flip" | "spike" | "gate";
+export type Crash = "" | "flip" | "spike" | "gate" | "shark" | "mast";
 
 /** What happened during one step, for sound, visuals and tricks. Reused every step. */
 export interface StepEvents {
@@ -655,6 +655,17 @@ export function step(s: Spirit, t: Terrain, holding: boolean, ev: StepEvents, dt
             s.flow += 400;
           }
         }
+      }
+    }
+  }
+
+  if (hazards && !s.beast && !ev.crash && s.bless <= 0 && (s.beastCd ?? 0) <= 0) {
+    for (let c = chunk - 1; c <= chunk; c++) {
+      for (const b of t.chunk(c).beasts) {
+        if (s.x < b.x0 || s.x > b.x1) continue;
+        const yb = beastY(b, s.x);
+        if (b.kind === "shark" && s.under && s.y < yb + 24 && s.y > yb - 90) ev.crash = "shark";
+        else if (b.kind === "boat" && !s.under && Math.abs(s.x - (b.x0 + b.x1) / 2) < 16 && s.y > yb && s.y < yb + MAST_H) ev.crash = "mast";
       }
     }
   }

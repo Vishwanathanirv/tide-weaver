@@ -8,7 +8,7 @@ import { mulberry32 } from "./rng";
 import { Damp, approach, flow } from "./ease";
 import type { CalloutKind } from "./juice";
 import { Surfer } from "./surfer";
-import { beasts, abyss, albatross, birds, cantoGates, lampRoad, caustics, caverns, meteors, deepLife, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, rails, shrines, thunderheads, whirls, type View } from "./world";
+import { beacons, beasts, abyss, albatross, birds, cantoGates, lampRoad, caustics, caverns, meteors, deepLife, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, rails, shrines, thunderheads, whirls, type View } from "./world";
 
 type RGB = [number, number, number];
 
@@ -328,6 +328,8 @@ export interface FrameState {
   /** Boost orbs near the rider, and seconds of Echo left. */
   orbs: { x: number; y: number; kind: string; a: number }[];
   echo: number;
+  /** Beacon towers near the rider: where, and whether lit. */
+  beacons: { x: number; lit: boolean }[];
 }
 
 const TRAIL_MAX = 120;
@@ -853,6 +855,7 @@ export class Renderer {
     thunderheads(this.view, f.terrain, f.time, f.flashes && !f.reducedMotion);
     rails(this.view, f.terrain, f.time, f.spirit.rail);
     beasts(this.view, f.terrain, f.time, f.spirit.beast ?? null);
+    beacons(this.view, f.terrain, f.time, f.beacons);
     shrines(this.view, f.terrain, f.time, f.spirit.chainId, f.spirit.chainN, f.spirit.bless);
     cantoGates(this.view, f.terrain, f.time);
     if (f.roadTo > 0) lampRoad(this.view, f.terrain, f.time, f.roadTo, f.roadPassed);
