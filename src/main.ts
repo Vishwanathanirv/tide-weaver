@@ -1026,7 +1026,7 @@ function beaconStep(): void {
     const x = beaconX(n);
     renderer.pulse(x, terrain.height(x) + 460, 1.6);
     renderer.fx.burst(x, terrain.height(x) + 460, 40, 520, [255, 214, 140], 0, 1);
-    score.boost("lamp");
+    score.beacon();
     whisper(`Beacon ${n + 1}. The light holds.${reviveReady ? " It will catch you once." : ""}`);
     buzz(30);
   }
@@ -1059,6 +1059,7 @@ function tryRevive(): boolean {
   recValid = false;
   renderer.pulse(x, spirit.y, 1.6);
   renderer.shatter(x, spirit.y, [255, 214, 140]);
+  score.revive();
   whisper("The beacon pulls you back. The light returns.");
   buzz([20, 40, 20]);
   return true;
@@ -2404,11 +2405,14 @@ function tick(dt: number): void {
   beaconStep();
   if (ev.beastOn) {
     renderer.pulse(spirit.x, spirit.y, 1.2);
-    score.boost("gale");
+    score.creature(ev.beastOn.kind);
     whisper(`You ride ${BEAST_NAME[ev.beastOn.kind]}. Hold to stay on, let go to leap.`);
     buzz(40);
   }
-  if (ev.beastOff) renderer.pulse(spirit.x, spirit.y, 0.8);
+  if (ev.beastOff) {
+    renderer.pulse(spirit.x, spirit.y, 0.8);
+    score.whoosh(0.6);
+  }
   trialStep(dt);
   sightStep();
   clock += dt;

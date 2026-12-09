@@ -351,6 +351,77 @@ export class Score {
     }
   }
 
+  /** Locking onto a creature: each has its own voice. */
+  creature(kind: string): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime;
+    switch (kind) {
+      case "dragon":
+        this.voice("sine", 55, 0.34, 0.35, 2.6, t);
+        this.voice("triangle", 82.4, 0.2, 0.5, 2.2, t);
+        this.voice("sine", 164.8, 0.1, 0.7, 2.0, t + 0.2);
+        this.thud(0.8);
+        break;
+      case "shark":
+        this.voice("sine", 110, 0.22, 0.02, 0.9, t);
+        this.voice("sine", 116.5, 0.22, 0.02, 0.9, t);
+        this.thud(0.35);
+        break;
+      case "boat":
+        this.voice("sine", 880, 0.2, 0.004, 1.4, t);
+        this.voice("sine", 1318.5, 0.1, 0.004, 1.0, t + 0.12);
+        this.voice("triangle", 220, 0.12, 0.01, 0.5, t);
+        break;
+      case "worm":
+        this.thud(0.95);
+        this.voice("sine", 49, 0.3, 0.12, 1.6, t);
+        this.zap();
+        break;
+      case "airship":
+        this.voice("triangle", 146.8, 0.16, 0.25, 1.6, t);
+        this.voice("triangle", 220, 0.12, 0.3, 1.5, t);
+        this.voice("sine", 293.7, 0.06, 0.4, 1.3, t + 0.1);
+        break;
+      case "whale": {
+        const o = ctx.createOscillator();
+        o.type = "sine";
+        o.frequency.setValueAtTime(170, t);
+        o.frequency.exponentialRampToValueAtTime(330, t + 1.1);
+        o.frequency.exponentialRampToValueAtTime(190, t + 2.6);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.22, t + 0.8);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+        o.connect(g).connect(this.notes);
+        o.start(t);
+        o.stop(t + 2.9);
+        break;
+      }
+      default:
+        for (let i = 0; i < 4; i++) this.note(14 + i * 2, 1, 0.5 - i * 0.07, i * 2);
+    }
+  }
+
+  /** Passing a beacon: a bell struck, then a slow chord. */
+  beacon(): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const t = ctx.currentTime;
+    this.voice("sine", 392, 0.2, 0.006, 2.4, t);
+    this.voice("sine", 523.3, 0.16, 0.006, 2.2, t + 0.08);
+    this.voice("sine", 659.3, 0.14, 0.006, 2.0, t + 0.16);
+    this.voice("sine", 784, 0.12, 0.006, 2.0, t + 0.24);
+    this.voice("triangle", 196, 0.14, 0.2, 2.6, t);
+    this.thud(0.5);
+  }
+
+  /** The beacon pulls the rider back: a held breath and a rising shimmer. */
+  revive(): void {
+    for (let i = 0; i < 6; i++) this.note(5 + i * 2, 1, 0.6, i * 2);
+    this.motif(0, true);
+  }
+
   /** Lightning inside a thunderhead: a short crackle. */
   zap(): void {
     const ctx = this.ctx;
