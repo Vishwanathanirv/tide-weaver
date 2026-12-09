@@ -6,7 +6,7 @@ import { Renderer, STYLES, STYLE_COUNT, recolour } from "./render";
 import { hashString, utcDay } from "./rng";
 import { makeRun, makeRunEvents, updateRun, TIERS, type Mode, type Run } from "./rules";
 import { AURAS, exportCode, importCode, Vault, type Aura, type KV, type SaveData, type Stats } from "./save";
-import { Terrain, ZONES, LEV_EVERY, biomeAt, lagoonAt } from "./terrain";
+import { Terrain, RING_CHUNK, ZONES, LEV_EVERY, biomeAt, lagoonAt } from "./terrain";
 import { ECLIPSE_FROM, ECLIPSE_TO, eclipseK, lagoonFog, stormK } from "./events";
 import { TIDE_AT, tideState, tideX } from "./tide";
 import { Pulse } from "./pulse";
@@ -147,6 +147,7 @@ ui.innerHTML = `
     <div class="chain" id="chain" aria-live="polite"></div>
     <div class="best" id="best"></div>
     <div class="beacon" id="beacon"></div>
+    <div class="warn" id="warn" aria-hidden="true">›››</div>
     <div class="ghostbar" id="ghostbar" hidden></div>
     <ul class="goalbar" id="goalbar" aria-label="Goals"></ul>
     <div class="voyage" id="voyage" hidden><span class="vname" id="voyage-name"></span><span class="vgoal" id="voyage-goal"></span></div>
@@ -195,6 +196,8 @@ const tripFill = $("trip-fill");
 const tripName = $("trip-name");
 const bestEl = $("best");
 const beaconEl = $("beacon");
+const warnEl = $("warn");
+let warnOn = false;
 const hintEl = $("hint");
 const scrim = $("scrim");
 const panel = $("panel");
@@ -1007,6 +1010,22 @@ const nightRun = { hid: 0, outran: 0, boosts: 0, caught: false, scored: false };
 let echoLeft = 0;
 const orbBuf: Orb[] = [];
 const orbView: { x: number; y: number; kind: string; a: number }[] = [];
+
+/** True when a hazard is about to come from off the right edge within 1.5 seconds. */
+function hazardAhead(): boolean {
+  if (!started || over || !hazardsOn() || trial || respawn >= 0) return false;
+  const reach = Math.max(600, spirit.vx * 1.5);
+  const lo = spirit.x;
+  const hi = spirit.x + reach;
+  const offscreen = (x: number): boolean => x > lo && x < hi && renderer.sx(x) > canvas.width;
+  for (let c = Math.floor(lo / RING_CHUNK); c <= Math.floor(hi / RING_CHUNK); c++) {
+    const ch = terrain.chunk(c);
+    for (const p of ch.spikes) if (offscreen(p.x)) return true;
+    for (const g of ch.gates) if (!g.taken && offscreen(g.x)) return true;
+    for (const b of ch.beasts) if ((b.kind === "shark" || b.kind === "boat") && offscreen(b.x0)) return true;
+  }
+  return false;
+}
 
 /** Beacons: the last one passed this run, and whether it can still pull the rider back once. */
 let beaconLit = -1;
@@ -3110,6 +3129,13 @@ function frame(now: number): void {
   realmAt(spirit.x, hudMix);
   const bn = REALMS[hudMix.k > 0.5 ? hudMix.b : hudMix.a].name;
   if (tripName.textContent !== bn) tripName.textContent = bn;
+  if (hudFrame % 3 === 0) {
+    const wn = hazardAhead();
+    if (wn !== warnOn) {
+      warnOn = wn;
+      warnEl.classList.toggle("on", wn);
+    }
+  }
   const bt = beaconText();
   if (beaconEl.textContent !== bt) beaconEl.textContent = bt;
   const ct = chain.length ? chainText() : "";

@@ -1461,3 +1461,28 @@ body.cab #game {
   #game, #ui, #ui::before, #ui::after { filter: none !important; }
   * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 }
+
+/* Warning chevrons: a hazard is coming from beyond the right edge. */
+.warn {
+  position: fixed;
+  right: 10px;
+  top: 46%;
+  font-size: 34px;
+  letter-spacing: -0.08em;
+  color: #ff8a7a;
+  text-shadow: 0 0 14px rgba(255, 120, 100, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.warn.on {
+  opacity: 0.9;
+  animation: warnPulse 0.5s ease-in-out infinite alternate;
+}
+@keyframes warnPulse {
+  from { transform: translateX(0); }
+  to { transform: translateX(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .warn.on { animation: none; }
+}
