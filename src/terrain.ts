@@ -442,26 +442,34 @@ export class Terrain {
   /**
    * The scripted opening, the first 4500 units (450 m, about 10 s): two welcoming rings, a low
    * easy Sky-Rail, a line of four rings and a whirlpool. No traps before OPENING_SAFE.
-   * Fixed positions, no random draws, so it never shifts anything else.
+   * Drawn from the ride seed on its own stream, so every ride opens differently and nothing else shifts.
    */
   private opening(ch: Chunk, index: number): void {
+    const o = mulberry32((this.seed ^ Math.imul(index + 3, 0x51ed270b)) >>> 0);
     if (index === 0) {
-      for (const x of [1050, 1300]) ch.rings.push(mkRing(x, this.gb(x) + 250 + (x - 1050) * 0.2, 58));
-      const x0 = 1620;
-      const x1 = 2320;
-      let y0 = this.gb(x0) + 85;
-      let y1 = y0 + 20;
+      const a = 1050 + Math.floor(o() * 240) - 120;
+      const b = 1300 + Math.floor(o() * 200) - 100;
+      for (const x of [a, b]) ch.rings.push(mkRing(x, this.gb(x) + 230 + o() * 60 + (x - 1050) * 0.2, 58));
+      const x0 = 1600 + Math.floor(o() * 50);
+      const x1 = x0 + 680 + Math.floor(o() * 40);
+      const rise = 15 + o() * 10;
+      let y0 = this.gb(x0) + 85 + o() * 8;
+      let y1 = y0 + rise;
       let lift = 0;
       for (let x = x0; x <= x1; x += 50) lift = Math.max(lift, this.gb(x) + 60 - (y0 + ((y1 - y0) * (x - x0)) / (x1 - x0)));
       y0 += lift;
       y1 += lift;
-      ch.rails.push({ x0, x1, y0, y1, amp: 14, waves: 1, ph: 0 });
+      ch.rails.push({ x0, x1, y0, y1, amp: 12 + o() * 4, waves: 1, ph: o() * 3 });
     } else {
+      const start = 2600 + Math.floor(o() * 160);
+      const gap = 300 + Math.floor(o() * 70);
+      const phase = o() * 3;
+      const amp = 40 + o() * 50;
       for (let i = 0; i < 4; i++) {
-        const x = 2650 + i * 330;
-        ch.rings.push(mkRing(x, this.gb(x) + 270 + Math.sin(i * 1.1) * 70, 60));
+        const x = start + i * gap;
+        ch.rings.push(mkRing(x, this.gb(x) + 250 + o() * 40 + Math.sin(phase + i * 1.1) * amp, 60));
       }
-      ch.whirls.push({ x: 3900 });
+      ch.whirls.push({ x: 3800 + Math.floor(o() * 200) });
     }
   }
 

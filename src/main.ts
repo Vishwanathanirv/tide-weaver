@@ -23,13 +23,13 @@ import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { temperRun } from "./temper";
 import { TRIALS, nextTrial, recordTrial, starText, totalStars, type Trial, type TrialStat } from "./trials";
-import { BEATS, dueBeat, lineSeconds, type Beat, type Line } from "./story";
+import { rollStory, BEATS, dueBeat, lineSeconds, type Beat, type Line } from "./story";
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
 import { gainOf, orbsIn, touches, type Orb } from "./boosts";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
-import { REALMS, realmAt, makeMix, setRealmOrder } from "./realm";
+import { REALMS, realmAt, makeMix, realmOrder, setRealmOrder } from "./realm";
 import { ODDITIES, landmarkX } from "./world";
-import { CANTOS, EPILOGUE, HOME_AT, MOON_AT, RELIC_GEMS, VOYAGE_GEMS, ROMAN, WHISPERS, cantoAt, nextRelic, progress, voyageDone, type Canto, type SagaEvent } from "./saga";
+import { CANTOS, EPILOGUE, HOME_AT, MOON_AT, RELIC_GEMS, VOYAGE_GEMS, ROMAN, WHISPERS, cantoAt, nextRelic, progress, rollOpening, voyageDone, type Canto, type SagaEvent } from "./saga";
 
 const CYCLE = 60;
 const BLEND = 5;
@@ -373,6 +373,8 @@ function newRun(retry = false): void {
   runTemper = mode === "daily" || trial ? 0 : linked ? linked.temper : save.temper.t;
   tempered = false;
   setRealmOrder(trial ? null : seed);
+  rollStory(realmOrder(), Math.random);
+  if (!trial) rollOpening(Math.random);
   skySeq = [];
   // Every ride is coloured differently: hue turned by up to about 70 degrees. Daily and Trials turn it from their fixed seed so everyone sees the same.
   const fixed = mode === "daily" || trial;
@@ -934,7 +936,7 @@ function aberrate(): void {
   aberT = window.setTimeout(() => document.body.classList.remove("cab"), 140);
 }
 
-const LENSES = ["natural", "noir", "manga"] as const;
+const LENSES = ["natural", "noir"] as const;
 /** The Pixel lens renders this fraction of the screen and scales it up. */
 const PIXEL_SCALE = 0.3;
 const VIEW_LIST = ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"] as const;
@@ -2556,7 +2558,7 @@ function tick(dt: number): void {
   realmAt(spirit.x, hudMix);
   const realmNow = hudMix.k > 0.5 ? hudMix.b : hudMix.a;
   if (realmNow !== lastRealm) {
-    if (lastRealm >= 0 && started && !(storyLive() && BEATS.some((b) => b.card && !save.story.seen.includes(b.id) && b.id === `c${realmNow + 1}`))) renderer.showBanner(REALMS[realmNow].name);
+    if (lastRealm >= 0 && started && !(storyLive() && BEATS.some((b) => b.card && !save.story.seen.includes(b.id) && b.id === `c${realmOrder().indexOf(realmNow) + 1}`))) renderer.showBanner(REALMS[realmNow].name);
     lastRealm = realmNow;
   }
   storyCheck();

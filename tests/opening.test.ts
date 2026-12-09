@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { OPENING_SAFE, Terrain } from "../src/terrain";
 
 describe("scripted opening", () => {
-  it("is the same on every wave and clear of traps", () => {
+  it("is playable on every wave, clear of traps, and not the same on every wave", () => {
     for (const seed of [1, 99, 4000000000]) {
       const t = new Terrain(seed);
       const c0 = t.chunk(0);
@@ -13,6 +13,7 @@ describe("scripted opening", () => {
       expect(rail.y0).toBeGreaterThan(t.height(rail.x0) + 60);
       expect(c1.rings.filter((r) => r.x >= 2600 && r.x <= 3700).length).toBeGreaterThanOrEqual(4);
       expect(c1.whirls.some((w) => w.x < 4000)).toBe(true);
+      expect(new Terrain(seed).chunk(0).rails[0].x0).toBe(rail.x0);
       for (let c = 0; c < 2; c++) {
         const ch = t.chunk(c);
         for (const sp of ch.spikes) expect(sp.x).toBeGreaterThan(OPENING_SAFE);
@@ -24,6 +25,17 @@ describe("scripted opening", () => {
 });
 
 import { makeEvents, makeSpirit, step, STEP } from "../src/physics";
+
+describe("opening varies", () => {
+  it("draws different rings and rails for different seeds", () => {
+    const seen = new Set<string>();
+    for (let s = 1; s <= 30; s++) {
+      const t = new Terrain(s * 7777);
+      seen.add(`${t.chunk(0).rails[0].x0}:${Math.round(t.chunk(1).rings[0].x)}`);
+    }
+    expect(seen.size).toBeGreaterThan(15);
+  });
+});
 
 describe("opening is playable", () => {
   it("a plain dive-the-downhills rider reaches the opening Sky-Rail on most waves, then a whirlpool", () => {

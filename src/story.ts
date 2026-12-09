@@ -92,3 +92,38 @@ export function dueBeat(x: number, seen: readonly string[], fired: ReadonlySet<s
 
 /** How long a line stays up: a base plus a little per word, so short lines are not rushed or long ones cut. */
 export const lineSeconds = (l: Line): number => 1.9 + 0.3 * l.text.split(/\s+/).length;
+
+/** Openers: a different first line every ride. Original sentences; none quotes anyone. */
+const OPENERS: Line[][] = [
+  [L("The lamps went out. One world at a time."), L("One still burns. You carry it."), L("Keep moving. It listens.", "ember")],
+  [L("Something took the light from the far shore."), L("You kept a spark in your hood."), L("Ride. The dark is slow, not patient.", "ember")],
+  [L("Every lamp in the dunes was lit once."), L("You remember the last one."), L("Go where it was.", "ember")],
+  [L("No wind tonight. Make some."), L("The board hums when you mean it."), L("Mean it.", "ember")],
+  [L("The road is older than the maps."), L("Your lamp is younger than the road."), L("Ride until they agree.", "ember")],
+  [L("Dawn is a rumour out here."), L("Carry the rumour."), L("It gets heavier near the light.", "ember")],
+  [L("They said the sand forgets."), L("It forgot the lamps, not you."), L("Ride loud enough to be remembered.", "ember")],
+];
+
+/** What each realm says when you enter it, and its two whispers. Chapters follow the realms in the order this ride draws them. */
+const REALM_TALK = [
+  { title: "The Tides", sub: "The sea remembers the light", lines: ["Dive. The swell will carry us.", "Old rings. Lamp-posts, once. Pass through."] },
+  { title: "The Dunes", sub: "Sand keeps no footprints", lines: ["It follows the thud of your board.", "Stay in the air. It loses you."] },
+  { title: "The Rain City", sub: "Every window dark", lines: ["Go under. Nothing hears below.", "Cold lamps in the windows. Still ours."] },
+  { title: "The Glass Reach", sub: "Ice keeps every sound", lines: ["It is close. Closer than the dark.", "Do not stop now."] },
+  { title: "The Hollow", sub: "Where the first lamp burned", lines: ["Lights drift here. They remember.", "Almost."] },
+];
+const ROMANS = ["I", "II", "III", "IV", "V"];
+
+/** Draw this ride's opener, and name each chapter for the realm that actually comes there. */
+export function rollStory(order: readonly number[], rand: () => number): void {
+  (BEATS[0] as { lines: Line[] }).lines = OPENERS[Math.floor(rand() * OPENERS.length)];
+  for (let n = 1; n <= 5; n++) {
+    const talk = REALM_TALK[order[n - 1]];
+    const card = BEATS.find((b) => b.id === `c${n}`);
+    if (card?.card) card.card = { no: `Chapter ${ROMANS[n - 1]}`, title: talk.title, sub: talk.sub };
+    const a = BEATS.find((b) => b.id === `c${n}a`);
+    const b = BEATS.find((x) => x.id === `c${n}b`);
+    if (a) a.lines = [L(talk.lines[0], "ember")];
+    if (b) b.lines = [L(talk.lines[1], "ember")];
+  }
+}

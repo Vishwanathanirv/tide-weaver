@@ -234,3 +234,16 @@ export function nextRelic(s: Saga): { index: number; canto: Canto } | null {
   for (let i = 0; i < CANTOS.length; i++) if (!s.relics.includes(CANTOS[i].relic.id)) return { index: i, canto: CANTOS[i] };
   return null;
 }
+
+/** Several ways to open a ride; one is drawn each time. The relic, the ask and the goal stay, so saves and the Voyage log still agree. */
+const OPENING_CANTOS: readonly { title: string; source: string; epigraph: string; tale: string }[] = [
+  { title: "The Last Lamp", source: "Tennyson, Ulysses", epigraph: "To strive, to seek, to find, and not to yield.", tale: "The harbour lamp is the last light left on the coast. You take its flame and the sea takes the shore." },
+  { title: "The Open Road", source: "Whitman, Song of the Open Road", epigraph: "Afoot and light-hearted I take to the open road,", tale: "Nothing waits at the end of it, which is why you go. The lamp swings from your belt and lights your next ten steps." },
+  { title: "The Fork", source: "Frost, The Road Not Taken", epigraph: "Two roads diverged in a yellow wood,", tale: "Both dunes look the same from here. You choose one and the lamp agrees, quietly." },
+  { title: "The Feathered Thing", source: "Dickinson, Hope is the thing with feathers", epigraph: "Hope is the thing with feathers", tale: "It perches in the lamp-glass and never asks for anything. You ride so that it keeps its seat." },
+  { title: "Water Everywhere", source: "Coleridge, The Rime of the Ancient Mariner", epigraph: "Water, water, every where,", tale: "The old sailor cursed the calm. You are here to break it." },
+  { title: "The Far Shore", source: "after Gilgamesh", epigraph: "Go on. The far shore is not where you left it.", tale: "The ferryman has gone. The lamp floats on its own, and you follow it across." },
+];
+export function rollOpening(rand: () => number): void {
+  Object.assign(CANTOS[0], OPENING_CANTOS[Math.floor(rand() * OPENING_CANTOS.length)]);
+}
