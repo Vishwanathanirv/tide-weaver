@@ -298,3 +298,35 @@
   document.body ? mount() : document.addEventListener("DOMContentLoaded", mount);
   window.ccCalm = { mute: function (m) { muted = !!m; apply(); } };
 })();
+
+/* Quiet: hides scores, combos, goals and counters so you can just ride. The game itself keeps running and saving. */
+(function () {
+  "use strict";
+  var KEY = "cc-quiet";
+  var on = false;
+  try { on = localStorage.getItem(KEY) === "1"; } catch (e) { /* private mode */ }
+  var css = document.createElement("style");
+  css.textContent =
+    "html[data-quiet] .hud .flow,html[data-quiet] .hud .mult,html[data-quiet] .hud .chain,html[data-quiet] .hud .best,html[data-quiet] .hud .ghostbar,html[data-quiet] .hud .goalbar,html[data-quiet] .hud .voyage," +
+    "html[data-quiet] .coins,html[data-quiet] .combo,html[data-quiet] .quests,html[data-quiet] .gigs,html[data-quiet] .wanted,html[data-quiet] .obj{opacity:0!important;pointer-events:none!important;transition:opacity .8s ease}" +
+    "#cc-dock #cc-qb.on{opacity:1;border-color:rgba(190,225,255,.85);color:#cfe8ff}";
+  document.head.appendChild(css);
+  var btn = document.createElement("button");
+  btn.id = "cc-qb"; btn.setAttribute("aria-label", "Quiet screen"); btn.title = "Quiet: hide scores and counters";
+  btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 12s3.6-6 9-6 9 6 9 6-3.6 6-9 6-9-6-9-6z"/><path d="M4 4l16 16"/></svg>';
+  function paint() {
+    if (on) document.documentElement.setAttribute("data-quiet", ""); else document.documentElement.removeAttribute("data-quiet");
+    btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  btn.addEventListener("click", function () {
+    on = !on;
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) { /* ignore */ }
+    paint();
+  });
+  function mount() {
+    var dock = document.getElementById("cc-dock");
+    if (dock) dock.insertBefore(btn, dock.firstChild);
+    paint();
+  }
+  document.body ? mount() : document.addEventListener("DOMContentLoaded", mount);
+})();
