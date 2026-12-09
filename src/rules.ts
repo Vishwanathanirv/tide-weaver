@@ -39,6 +39,11 @@ export interface Run {
   idle: number;
   /** Light Vessel: multiplier on the drain (1 = none). */
   vessel: number;
+  /** Boons: score multiplier, extra light from perfect landings and rings, relights left. Rules only, never physics. */
+  scoreMul: number;
+  landBonus: number;
+  ringBonus: number;
+  spare: number;
 }
 
 export interface RunEvents {
@@ -50,7 +55,7 @@ export interface RunEvents {
 }
 
 export function makeRun(mode: Mode, gentle = false, vessel = 1): Run {
-  return { mode, light: 1, score: 0, mult: 1, tier: 0, smooth: 0, time: 0, nextKm: 1, roughRecent: 0, slowRecent: 0, ended: false, cause: "", gentle, idle: 0, vessel };
+  return { mode, light: 1, score: 0, mult: 1, tier: 0, smooth: 0, time: 0, nextKm: 1, roughRecent: 0, slowRecent: 0, ended: false, cause: "", gentle, idle: 0, vessel, scoreMul: 1, landBonus: 0, ringBonus: 0, spare: 0 };
 }
 
 export function makeRunEvents(): RunEvents {
@@ -102,6 +107,7 @@ export function updateRun(r: Run, s: Spirit, ev: StepEvents, dx: number, dt: num
   if (s.rail) gain += 60 * dt * r.mult;
   if (ev.landing === "perfect") gain += 100 * s.combo * (1 + r.tier * 0.25);
   if (ev.ring) gain += 250 * ev.ring * r.mult;
+  gain *= r.scoreMul;
   r.score += gain;
   out.gain = gain;
 
@@ -122,13 +128,17 @@ export function updateRun(r: Run, s: Spirit, ev: StepEvents, dx: number, dt: num
   d *= r.vessel;
   r.light -= d;
   if (s.rail) r.light += 0.1 * dt;
-  if (ev.landing === "perfect") r.light += 0.1 + Math.min(0.06, s.combo * 0.01);
+  if (ev.landing === "perfect") r.light += 0.1 + Math.min(0.06, s.combo * 0.01) + r.landBonus;
   else if (ev.landing === "good") r.light += 0.04;
   else if (ev.landing === "rough") r.light -= 0.06;
-  if (ev.ring) r.light += 0.16 * ev.ring;
+  if (ev.ring) r.light += (0.16 + r.ringBonus) * ev.ring;
   if (ev.gem) r.light += 0.08 * ev.gem;
   if (ev.breach) r.light += 0.1;
   if (r.light > 1) r.light = 1;
+  if (r.light <= 0 && r.spare > 0) {
+    r.spare--;
+    r.light = 0.45;
+  }
   if (r.light <= 0) {
     r.light = 0;
     r.ended = true;

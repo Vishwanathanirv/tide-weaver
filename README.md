@@ -25,6 +25,10 @@ A coralctrl game. Free, in the browser, no sign-up. Play: https://wind-weaver.co
 
 The first two runs are quiet: just the controls on screen. Cards and asks begin on the third.
 
+## Boons
+
+At each border between realms on a Journey ride you choose one of three boons (keys 1 to 3, or tap): Lamp Oil, Ember Tongue, Kindled Landings, Ring Gleam, A Second Lamp. They change the run's rules and never the physics, so ghosts stay exact. The realm order, the sky sequence and the hue of every ride are drawn at random.
+
 ## The Realms
 
 The ground changes character every 1.6 km and melts into the next, so no two stretches ride alike. Each realm has its own hills, palette, weather and skyline.
