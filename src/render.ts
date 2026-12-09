@@ -685,7 +685,8 @@ export class Renderer {
         // From in front: the rider on the right, the way ahead filling the frame.
         return { k: 0.95, ax: 0.3, hz: -0.04, roll: 0, up: 60 };
       default:
-        return { k: 1, ax: 0, hz: 0, roll: 0, up: 0 };
+        // Chase: the rider slides back in the frame as speed rises, so more of the way ahead is in view.
+        return { k: 1, ax: -Math.min(0.14, Math.max(0, f.spirit.vx - 600) / 9000), hz: 0, roll: 0, up: 0 };
     }
   }
 

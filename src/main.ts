@@ -244,6 +244,10 @@ let wasHolding = false;
 let started = false;
 let idle = 0;
 let peakTier = 0;
+/** Close calls in a row (reset by a crash) and the run's tallies for the share card. */
+let grazeStreak = 0;
+let grazeTotal = 0;
+let topSpeed = 0;
 let lastBiome = 0;
 /** Tricks since the last clean landing; they bank into the score when you land clean. */
 const chain: string[] = [];
@@ -467,6 +471,9 @@ function newRun(retry = false): void {
   lastStyle = -1;
   passedBest = false;
   peakTier = 0;
+  grazeStreak = 0;
+  grazeTotal = 0;
+  topSpeed = 0;
   lastBiome = 0;
   chain.length = 0;
   chainPts = 0;
@@ -963,10 +970,17 @@ const PIXEL_SCALE = 0.65;
 const VIEW_LIST = ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"] as const;
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
+/** A friend's link carries the look they rode in; it is worn for that link only. */
+const linkLens: string | null = (() => {
+  const l = new URLSearchParams(location.search).get("l");
+  return linkGhost && l && (LENSES as readonly string[]).includes(l) && l !== "surprise" ? l : null;
+})();
+
 function applyLooks(): void {
-  document.body.dataset.lens = save.lens === "surprise" ? lensNow : save.lens;
+  const lens = linkLens ?? save.lens;
+  document.body.dataset.lens = lens === "surprise" ? lensNow : lens;
   const wasLocked = gov.locked;
-  if (save.lens === "pixel") gov.lock(PIXEL_SCALE);
+  if (lens === "pixel") gov.lock(PIXEL_SCALE);
   else gov.unlock();
   if (wasLocked !== gov.locked) {
     resize();
@@ -1587,6 +1601,7 @@ function ghostCode(): string | null {
 function shareUrl(): string {
   const g = ghostCode();
   const u = new URL(baseUrl());
+  if (save.lens !== "surprise") u.searchParams.set("l", save.lens);
   if (g) u.hash = "g=" + g;
   return u.toString();
 }
@@ -1622,9 +1637,19 @@ async function revenge(): Promise<void> {
   toast((await copy(text)) ? "Revenge link copied." : "Couldn't copy on this browser.");
 }
 
+/** A spoiler-free daily card: realms reached, beacons held, close calls, top speed. */
+const REALM_ICON = ["\u{1F30A}", "\u{1F3DC}\uFE0F", "\u{1F327}\uFE0F", "\u{1F9CA}", "\u{1F573}\uFE0F"];
+function dailyCard(): string {
+  const reached = new Set<number>();
+  for (let x = 0; x <= spirit.x; x += 1600) reached.add(realmAt(x).a);
+  const row = REALM_ICON.map((e, i) => (reached.has(i) ? e : "\u2B1B")).join("");
+  const lamps = "\u{1F3EE}".repeat(Math.min(8, beaconLit + 1));
+  return `${row}\n${lamps ? lamps + " " : ""}\u{1F525} ${grazeTotal} close \u00B7 \u26A1 ${Math.round(topSpeed / 10)} top \u00B7 ${Math.round(spirit.frames / 60)}s`;
+}
+
 function shareText(): string {
   const canto = mode === "zen" || quiet() || cantoNow < 0 ? "" : `\nCanto ${ROMAN[cantoBest]} · ${CANTOS[cantoBest].title}${runRelics ? ` · ${runRelics} relic${runRelics > 1 ? "s" : ""} this run` : ""}`;
-  return `Wind-Weaver · ${modeName()}\n${fmt(run.score)} flow · streak ×${spirit.bestCombo} · ${(spirit.distance / 10000).toFixed(2)} km · ${TIERS[peakTier]}${streak.days > 1 ? ` · day ${streak.days}` : ""}${canto}\n${songStrip()}\n${shareUrl()}`;
+  return `Wind-Weaver · ${modeName()}\n${fmt(run.score)} flow · streak ×${spirit.bestCombo} · ${(spirit.distance / 10000).toFixed(2)} km · ${TIERS[peakTier]}${streak.days > 1 ? ` · day ${streak.days}` : ""}${canto}\n${mode === "daily" ? dailyCard() + "\n" : ""}${songStrip()}\n${shareUrl()}`;
 }
 async function copy(text: string): Promise<boolean> {
   try {
@@ -2745,6 +2770,7 @@ function tick(dt: number): void {
   storyCheck();
   if (ev.crash && hazardsOn() && respawn < 0 && !rev.ended) {
     pitchChain = 0;
+    grazeStreak = 0;
     renderer.shatter(spirit.x, spirit.y, [255, 210, 160]);
     score.splash();
     renderer.callout("rough", "skill", spirit.x, spirit.y, true);
@@ -2759,10 +2785,13 @@ function tick(dt: number): void {
     // A held frame, then straight back in: the sim waits 0.4 s while the picture stays on the miss.
     respawn = 0.4;
   }
+  if (spirit.vx > topSpeed) topSpeed = spirit.vx;
   if (ev.graze && !ev.crash) {
-    run.score += Math.round(180 * run.mult);
+    grazeStreak = Math.min(8, grazeStreak + 1);
+    grazeTotal++;
+    run.score += Math.round(180 * run.mult * (1 + 0.25 * (grazeStreak - 1)));
     run.light = Math.min(1, run.light + 0.04);
-    renderer.callout("close call", "skill", spirit.x, spirit.y, false);
+    renderer.callout(grazeStreak > 1 ? `close call x${grazeStreak}` : "close call", "skill", spirit.x, spirit.y, false);
     renderer.afterimage();
     score.chime(9, 0.8);
     buzz(18);
@@ -3081,7 +3110,8 @@ function frame(now: number): void {
     obsA,
     surge: spirit.surge / SURGE_TIME,
     streak: spirit.combo,
-    scarf: scarfLen,
+    // The scarf grows with a clean streak and falls back to its gear length on a crash.
+    scarf: scarfLen * (1 + 0.04 * Math.min(10, spirit.combo)),
     surgeReady: started && canSurge(),
     ghost: replay && ghostFade > 0 ? ghostView : null,
     rival: rival && started && !over ? rivalView : null,
