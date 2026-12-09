@@ -2892,7 +2892,7 @@ function frame(now: number): void {
     roadPassed,
     frame: vs.frames,
     hazardsLive: hazardsOn(),
-    shake: save.shake,
+    shake: save.shake * (((window as unknown as { ccCalm?: { on: boolean } }).ccCalm?.on) ? 0.5 : 1),
     flashes: save.flashes,
     obsX,
     obsY,
