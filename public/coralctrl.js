@@ -10,7 +10,7 @@
   var sid = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4);
   var params = new URLSearchParams(location.search);
   // Cloudflare Web Analytics: add each site's token here once it is created in the dashboard.
-  var CF = { driftlight: "", wind: "" };
+  var CF = { driftlight: "06c3438401fa47faabb136dbc2920458", wind: "" };
   if (CF[G] && !(navigator.doNotTrack === "1")) {
     var cfs = document.createElement("script");
     cfs.defer = true;
