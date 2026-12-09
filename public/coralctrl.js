@@ -1,0 +1,178 @@
+/*
+ * coralctrl shell: the opening, the feedback button, full-screen, and anonymous play counts.
+ * Loaded before the game. Nothing here touches the game's code. No cookies, no names, no IP addresses are kept.
+ */
+(function () {
+  "use strict";
+  var G = document.documentElement.getAttribute("data-game") || "driftlight";
+  var API = "https://coralctrl-stats.coralctrl.workers.dev";
+  var THEME = G === "wind" ? { bg: "#1a0f0c", fg: "#ffe2c8", coral: "#ff8a5c", glow: "rgba(255,138,92,0.35)" } : { bg: "#0b0f14", fg: "#f3ecdc", coral: "#ff6f61", glow: "rgba(255,111,97,0.35)" };
+  var sid = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4);
+  var params = new URLSearchParams(location.search);
+
+  var css = document.createElement("style");
+  css.textContent =
+    "#cc-splash{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:" + THEME.bg + ";color:" + THEME.fg + ";transition:opacity .7s ease;cursor:pointer}" +
+    "#cc-splash.out{opacity:0;pointer-events:none}" +
+    "#cc-splash .box{display:grid;justify-items:center;gap:22px;transform:translateY(-2vh)}" +
+    "#cc-splash svg{width:min(34vw,150px);height:auto;overflow:visible;filter:drop-shadow(0 0 22px " + THEME.glow + ")}" +
+    "#cc-splash path{fill:none;stroke:" + THEME.coral + ";stroke-width:3.2;stroke-linecap:round;stroke-dasharray:140;stroke-dashoffset:140;animation:ccdraw 1.4s cubic-bezier(.3,.7,.2,1) forwards}" +
+    "#cc-splash path:nth-child(2){animation-delay:.12s}#cc-splash path:nth-child(3){animation-delay:.24s}#cc-splash path:nth-child(4){animation-delay:.36s}#cc-splash path:nth-child(5){animation-delay:.48s}" +
+    "#cc-splash .w{font:800 clamp(22px,5.4vw,40px)/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.42em;text-indent:.42em;text-transform:lowercase;opacity:0;animation:ccfade 1s .55s ease forwards}" +
+    "#cc-splash .t{font:600 11px/1 system-ui,'Segoe UI',sans-serif;letter-spacing:.38em;text-indent:.38em;text-transform:uppercase;opacity:0;color:" + THEME.coral + ";animation:ccfade 1s 1s ease forwards}" +
+    "@keyframes ccdraw{to{stroke-dashoffset:0}}@keyframes ccfade{to{opacity:.95}}" +
+    "#cc-dock{position:fixed;left:8px;top:50%;transform:translateY(-50%);z-index:9000;display:grid;gap:8px}" +
+    "#cc-dock button{width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.07);color:rgba(255,255,255,.9);padding:0;display:grid;place-items:center;cursor:pointer;opacity:.55;transition:opacity .2s;-webkit-tap-highlight-color:transparent}" +
+    "#cc-dock button:hover,#cc-dock button:active,#cc-dock button:focus-visible{opacity:1}#cc-dock svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}" +
+    "#cc-fb{position:fixed;inset:0;z-index:99998;display:none;place-items:center;background:rgba(5,8,14,.72);padding:16px}#cc-fb.on{display:grid}" +
+    "#cc-fb .card{width:min(460px,100%);background:#10161e;color:#f3ecdc;border:1px solid #27303c;border-radius:10px;padding:20px;font:15px/1.5 system-ui,'Segoe UI',sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6)}" +
+    "#cc-fb h3{margin:0 0 4px;font:800 13px/1 system-ui;letter-spacing:.26em;text-transform:uppercase}#cc-fb p{margin:0 0 12px;color:#aeb6c2;font-size:13px}" +
+    "#cc-fb .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}#cc-fb .chips button{border:1px solid #394555;background:transparent;color:#cfd6e0;border-radius:16px;padding:6px 12px;font:600 12px system-ui;cursor:pointer}" +
+    "#cc-fb .chips button.on{background:" + THEME.coral + ";border-color:" + THEME.coral + ";color:#1a0c0a}" +
+    "#cc-fb textarea{width:100%;height:110px;resize:vertical;background:#0b0f14;color:#f3ecdc;border:1px solid #394555;border-radius:8px;padding:10px;font:15px/1.4 system-ui;box-sizing:border-box;-webkit-user-select:text;user-select:text}" +
+    "#cc-fb .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;align-items:center}#cc-fb .msg{margin-right:auto;font-size:13px;color:#8affc8}" +
+    "#cc-fb .go,#cc-fb .no{border-radius:20px;padding:9px 18px;font:700 12px system-ui;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border:1px solid #394555;background:transparent;color:#f3ecdc}#cc-fb .go{background:" + THEME.coral + ";border-color:" + THEME.coral + ";color:#1a0c0a}";
+  document.head.appendChild(css);
+
+  // ---- the opening
+  var splash = document.createElement("div");
+  splash.id = "cc-splash";
+  splash.innerHTML =
+    '<div class="box"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 112 C60 80 60 60 60 30"/><path d="M60 88 C44 80 34 66 30 44"/><path d="M60 70 C78 62 88 50 92 30"/><path d="M60 52 C52 46 48 38 46 24"/><path d="M60 40 C68 34 72 26 74 14"/></svg><div class="w">coralctrl</div><div class="t">a coralctrl game</div></div>';
+  var closed = false;
+  function closeSplash() {
+    if (closed) return;
+    closed = true;
+    splash.classList.add("out");
+    setTimeout(function () {
+      if (splash.parentNode) splash.parentNode.removeChild(splash);
+    }, 800);
+  }
+  if (params.has("nosplash")) closed = true;
+  else {
+    document.body ? document.body.appendChild(splash) : document.addEventListener("DOMContentLoaded", function () { document.body.appendChild(splash); });
+    setTimeout(closeSplash, 2600);
+    splash.addEventListener("pointerdown", closeSplash);
+    window.addEventListener("keydown", function k(e) { if (!closed) { closeSplash(); e.stopImmediatePropagation(); } window.removeEventListener("keydown", k, true); }, true);
+  }
+
+  // ---- dock: feedback and full screen
+  var dock = document.createElement("div");
+  dock.id = "cc-dock";
+  dock.innerHTML =
+    '<button id="cc-fbb" aria-label="Send feedback" title="Feedback"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button><button id="cc-fs" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>';
+  var fb = document.createElement("div");
+  fb.id = "cc-fb";
+  fb.innerHTML =
+    '<div class="card" role="dialog" aria-label="Feedback"><h3>Tell us</h3><p>What should change? What should we add? Please do not include personal details.</p><div class="chips"><button data-k="change" class="on">Change</button><button data-k="add">Add</button><button data-k="bug">Bug</button><button data-k="love">Love</button></div><textarea maxlength="900" placeholder="Your idea, in your words"></textarea><div class="row"><span class="msg"></span><button class="no">Close</button><button class="go">Send</button></div></div>';
+  function mount() {
+    document.body.appendChild(dock);
+    document.body.appendChild(fb);
+  }
+  document.body ? mount() : document.addEventListener("DOMContentLoaded", mount);
+
+  var kind = "change";
+  var ta, msg;
+  function open() {
+    ta = ta || fb.querySelector("textarea");
+    msg = msg || fb.querySelector(".msg");
+    msg.textContent = "";
+    fb.classList.add("on");
+    setTimeout(function () { ta.focus(); }, 30);
+  }
+  function close() { fb.classList.remove("on"); }
+  dock.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "cc-fbb") open();
+    if (b.id === "cc-fs") toggleFull();
+  });
+  fb.addEventListener("click", function (e) {
+    if (e.target === fb) close();
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.k) {
+      kind = b.dataset.k;
+      [].forEach.call(fb.querySelectorAll(".chips button"), function (x) { x.classList.toggle("on", x === b); });
+    } else if (b.classList.contains("no")) close();
+    else if (b.classList.contains("go")) send();
+  });
+  // Keys typed in the box must not steer the game.
+  ["keydown", "keyup"].forEach(function (t) {
+    window.addEventListener(t, function (e) {
+      if (fb.classList.contains("on")) {
+        if (e.key === "Escape" && t === "keydown") close();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  });
+  function send() {
+    var text = ta.value.trim();
+    if (text.length < 3) { msg.style.color = "#ffb4a8"; msg.textContent = "Write a little more."; return; }
+    msg.style.color = "#8affc8";
+    msg.textContent = "Sending...";
+    fetch(API + "/f", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ g: G, s: sid, kind: kind, text: text }), keepalive: true })
+      .then(function (r) {
+        if (!r.ok) throw new Error("x");
+        msg.textContent = "Thank you. It was sent.";
+        ta.value = "";
+        setTimeout(close, 1400);
+      })
+      .catch(function () { msg.style.color = "#ffb4a8"; msg.textContent = "Could not send. Try again later."; });
+  }
+
+  // ---- full screen: a tap on a phone starts the big picture, landscape if the device allows it
+  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function toggleFull() {
+    var el = document.documentElement;
+    try {
+      if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else enterFull();
+    } catch (e) { /* not allowed */ }
+  }
+  function enterFull() {
+    var el = document.documentElement;
+    var f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!f) return;
+    try {
+      var p = f.call(el);
+      var lock = function () { try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {}); } catch (e) {} };
+      if (p && p.then) p.then(lock, function () {}); else lock();
+    } catch (e) { /* not allowed */ }
+  }
+  var coarse = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  if (coarse) {
+    var once = function () { window.removeEventListener("pointerup", once, true); if (!isFull()) enterFull(); };
+    window.addEventListener("pointerup", once, true);
+  }
+  if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) { var fsb = dock.querySelector("#cc-fs"); fsb.style.display = "none"; }
+
+  // ---- anonymous play counts: one start per visit, then active seconds
+  var dnt = navigator.doNotTrack === "1" || window.doNotTrack === "1";
+  var started = false, active = 0, lastAct = 0;
+  function post(t, extra) {
+    if (dnt || location.hostname === "127.0.0.1" || location.hostname === "localhost") return;
+    var body = JSON.stringify(Object.assign({ g: G, s: sid, t: t }, extra || {}));
+    try {
+      fetch(API + "/e", { method: "POST", headers: { "content-type": "application/json" }, body: body, keepalive: true }).catch(function () {});
+    } catch (e) { /* offline */ }
+  }
+  function touch() {
+    lastAct = Date.now();
+    if (!started) { started = true; post("start"); }
+  }
+  ["pointerdown", "keydown", "touchstart"].forEach(function (t) { window.addEventListener(t, touch, { passive: true, capture: true }); });
+  setInterval(function () {
+    if (document.hidden || !started) return;
+    if (Date.now() - lastAct < 45000) active += 1;
+  }, 1000);
+  setInterval(function () {
+    if (!started || active < 1) return;
+    var sec = Math.min(40, active);
+    active = 0;
+    post("beat", { sec: sec });
+  }, 30000);
+  window.addEventListener("pagehide", function () {
+    if (started && active >= 3) post("beat", { sec: Math.min(40, active) });
+  });
+})();
