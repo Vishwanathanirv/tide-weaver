@@ -8,7 +8,7 @@ import { mulberry32 } from "./rng";
 import { Damp, approach, flow } from "./ease";
 import type { CalloutKind } from "./juice";
 import { Surfer } from "./surfer";
-import { abyss, albatross, birds, cantoGates, lampRoad, caustics, caverns, meteors, deepLife, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, rails, shrines, thunderheads, whirls, type View } from "./world";
+import { beasts, abyss, albatross, birds, cantoGates, lampRoad, caustics, caverns, meteors, deepLife, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, rails, shrines, thunderheads, whirls, type View } from "./world";
 
 type RGB = [number, number, number];
 
@@ -328,9 +328,6 @@ export interface FrameState {
   /** Boost orbs near the rider, and seconds of Echo left. */
   orbs: { x: number; y: number; kind: string; a: number }[];
   echo: number;
-  /** Dragons coiled in the sky ahead, and seconds left riding one. */
-  dragons: { x: number; y: number }[];
-  ride: number;
 }
 
 const TRAIL_MAX = 120;
@@ -855,6 +852,7 @@ export class Renderer {
     this.bestMarker(f);
     thunderheads(this.view, f.terrain, f.time, f.flashes && !f.reducedMotion);
     rails(this.view, f.terrain, f.time, f.spirit.rail);
+    beasts(this.view, f.terrain, f.time, f.spirit.beast ?? null);
     shrines(this.view, f.terrain, f.time, f.spirit.chainId, f.spirit.chainN, f.spirit.bless);
     cantoGates(this.view, f.terrain, f.time);
     if (f.roadTo > 0) lampRoad(this.view, f.terrain, f.time, f.roadTo, f.roadPassed);
@@ -876,7 +874,6 @@ export class Renderer {
     this.bloomLayer(f);
     this.hunterLayer(f);
     this.orbLayer(f);
-    this.dragonIdle(f);
     if (f.bird > 0.02) albatross(this.view, px, py, f.time, f.bird);
     life(this.view, f.terrain, f.time, wt[MOON] + wt[AUR] * 0.9 + wt[TW] * 0.35);
     perched(this.view, f.terrain, this.perch, px, f.time, mixPal(wt, (p) => p.skyBot, this.tmp));
@@ -1560,7 +1557,6 @@ export class Renderer {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.visAngle += d * approach(f.dt, 26);
     }
-    if (f.ride > 0) this.dragonRide(f, x, y);
     this.surfer.draw(ctx, x, y, this.visAngle, size, `${halo[0] | 0},${halo[1] | 0},${halo[2] | 0}`, f.holding && !s.grounded && !s.under, s.grounded, s.under, f.speed, f.dt, f.light, this.look);
     // Diving: chevrons under the spirit show that your press is pulling it down.
     if (f.holding) {
@@ -1793,148 +1789,6 @@ export class Renderer {
    * The Hunter, in the form of the realm you are in: a fin cutting through the swell, a ringed maw in
    * the dunes, a searchlight drone over the city, a pale wolf in the ice. Bigger the closer it is.
    */
-  private dpts = new Float32Array(2 * 48);
-
-  /** A serpent from head to tail along pts: tapered gold-to-ember body, spine fins, horns, a lit eye, and wings when it carries someone. */
-  private serpent(n: number, time: number, wings: boolean, alpha: number): void {
-    const { ctx } = this;
-    const p = this.dpts;
-    const s = this.scale;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    if (wings) {
-      const wx = p[2 * 5];
-      const wy = p[2 * 5 + 1];
-      const flap = Math.sin(time * 8);
-      for (const side of [-1, 1]) {
-        ctx.fillStyle = side < 0 ? "rgba(255,170,110,0.30)" : "rgba(255,200,130,0.38)";
-        ctx.strokeStyle = "rgba(255,226,170,0.7)";
-        ctx.lineWidth = 1.5 * s;
-        ctx.beginPath();
-        ctx.moveTo(wx, wy - 4 * s);
-        ctx.quadraticCurveTo(wx - 40 * s, wy - (70 + 40 * flap) * s * (side < 0 ? 0.8 : 1), wx - 120 * s, wy - (30 + 55 * flap) * s);
-        ctx.quadraticCurveTo(wx - 80 * s, wy - (20 + 15 * flap) * s, wx - 90 * s, wy - 2 * s);
-        ctx.quadraticCurveTo(wx - 50 * s, wy - 12 * s, wx, wy - 4 * s);
-        ctx.fill();
-        ctx.stroke();
-        if (side < 0) ctx.translate(0, 6 * s);
-      }
-      ctx.translate(0, -6 * s);
-    }
-    for (let i = n - 1; i >= 1; i--) {
-      const k = 1 - i / n;
-      ctx.strokeStyle = `rgb(${(205 + 50 * k) | 0},${(66 + 138 * k) | 0},${(58 + 52 * k) | 0})`;
-      ctx.lineWidth = (3 + 17 * Math.pow(k, 0.7)) * s;
-      ctx.beginPath();
-      ctx.moveTo(p[2 * i], p[2 * i + 1]);
-      ctx.lineTo(p[2 * i - 2], p[2 * i - 1]);
-      ctx.stroke();
-      if (i % 2 === 0 && i > 1 && i < n - 2) {
-        const dx = p[2 * i - 2] - p[2 * i];
-        const dy = p[2 * i - 1] - p[2 * i + 1];
-        const l = Math.hypot(dx, dy) || 1;
-        const nx = dy / l;
-        const ny = -dx / l;
-        const up = ny < 0 ? 1 : -1;
-        const h = (4 + 9 * k) * s;
-        const bx = p[2 * i] + nx * up * ctx.lineWidth * 0.45;
-        const by = p[2 * i + 1] + ny * up * ctx.lineWidth * 0.45;
-        ctx.fillStyle = "rgba(255,232,180,0.9)";
-        ctx.beginPath();
-        ctx.moveTo(bx - dx * 0.4, by - dy * 0.4);
-        ctx.lineTo(bx + nx * up * h - dx * 0.1, by + ny * up * h - dy * 0.1);
-        ctx.lineTo(bx + dx * 0.4, by + dy * 0.4);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-    const hx = p[0];
-    const hy = p[1];
-    const ang = Math.atan2(p[1] - p[3], p[0] - p[2]);
-    ctx.translate(hx, hy);
-    ctx.rotate(ang);
-    ctx.fillStyle = "rgb(255,208,116)";
-    ctx.beginPath();
-    ctx.moveTo(-8 * s, -12 * s);
-    ctx.quadraticCurveTo(10 * s, -15 * s, 31 * s, -4 * s);
-    ctx.lineTo(33 * s, 3 * s);
-    ctx.quadraticCurveTo(14 * s, 11 * s, -8 * s, 12 * s);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,150,90,0.95)";
-    ctx.lineWidth = 2.4 * s;
-    for (const o of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(-3 * s, o * 10 * s);
-      ctx.quadraticCurveTo(-14 * s, o * 24 * s, -30 * s, o * 19 * s + Math.sin(time * 5 + o) * 2 * s);
-      ctx.stroke();
-    }
-    ctx.fillStyle = "rgba(255,255,255,0.95)";
-    ctx.beginPath();
-    ctx.arc(10 * s, -4 * s, 2.6 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalCompositeOperation = "lighter";
-    const fl = ctx.createRadialGradient(36 * s, 0, 0, 36 * s, 0, 16 * s);
-    fl.addColorStop(0, "rgba(255,190,90,0.7)");
-    fl.addColorStop(1, "rgba(255,120,60,0)");
-    ctx.fillStyle = fl;
-    ctx.beginPath();
-    ctx.arc(36 * s, 0, 16 * s * (0.8 + 0.2 * Math.sin(time * 12)), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  /** Dragons waiting in the sky: coiled, bobbing, with a soft ring that shows how close you must fly. */
-  private dragonIdle(f: FrameState): void {
-    if (f.ride > 0) return;
-    const { ctx } = this;
-    const s = this.scale;
-    for (const d of f.dragons) {
-      const x = this.sx(d.x);
-      if (x < -300 * s || x > this.w + 300 * s) continue;
-      const y = this.sy(d.y);
-      const p = this.dpts;
-      const N = 26;
-      p[0] = x + 30 * s;
-      p[1] = y - 8 * s * Math.sin(f.time * 1.2);
-      for (let i = 1; i < N; i++) {
-        p[2 * i] = x + 30 * s - i * 20 * s;
-        p[2 * i + 1] = y + Math.sin(f.time * 1.4 - i * 0.55) * (16 + i * 1.7) * s;
-      }
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 230 * s);
-      g.addColorStop(0, "rgba(255,200,110,0.16)");
-      g.addColorStop(1, "rgba(255,200,110,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, 230 * s, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      this.serpent(N, f.time, false, 0.95);
-    }
-  }
-
-  /** The dragon you ride: its head just ahead of you, its body following the path you flew. */
-  private dragonRide(f: FrameState, x: number, y: number): void {
-    const s = this.scale;
-    const p = this.dpts;
-    const N = Math.min(40, this.trailLen - 1);
-    if (N < 8) return;
-    p[0] = x + 50 * s;
-    p[1] = y + 2 * s;
-    p[2] = x;
-    p[3] = y + 8 * s;
-    for (let i = 2; i < N; i++) {
-      const idx = (this.trailHead - 1 - (i - 1) + TRAIL_MAX * 3) % TRAIL_MAX;
-      p[2 * i] = this.sx(this.trail[idx * 2]);
-      p[2 * i + 1] = this.sy(this.trail[idx * 2 + 1]) + 8 * s + Math.sin(f.time * 6 - i * 0.5) * (3 + i * 0.4) * s;
-    }
-    this.serpent(N, f.time, true, 1);
-  }
-
   private orbLayer(f: FrameState): void {
     const { ctx } = this;
     const RGB: Record<string, string> = { gale: "255,214,120", veil: "170,150,255", echo: "120,235,220", lamp: "255,244,176" };

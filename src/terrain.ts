@@ -1,5 +1,6 @@
 import { mulberry32 } from "./rng";
-import { REALM_BLEND, REALM_LEN, realmWeights } from "./realm";
+import { REALM_BLEND, REALM_LEN, realmAt, realmWeights } from "./realm";
+import { makeBeast, pickBeast, type Beast } from "./beasts";
 import { temperScale } from "./temper";
 
 const TAU = Math.PI * 2;
@@ -126,6 +127,7 @@ export interface Chunk {
   meteors: Collapse[];
   shards: Shard[];
   caverns: Cavern[];
+  beasts: Beast[];
 }
 
 /** The Leviathan's arched back: a hump in the water at 5 km and every 5 km after, with a rune ring past the crest. */
@@ -420,6 +422,12 @@ export class Terrain {
     if (this.active.length > 8) this.active = this.active.filter((col) => col.x > x - 3000);
   }
 
+  /** The creature whose back runs under x, if any. */
+  beastAt(x: number): Beast | null {
+    for (const b of this.chunk(Math.floor(x / RING_CHUNK)).beasts) if (x >= b.x0 && x <= b.x1) return b;
+    return null;
+  }
+
   railAt(x: number): Rail | null {
     for (const r of this.chunk(Math.floor(x / RING_CHUNK)).rails) if (x >= r.x0 && x <= r.x1) return r;
     return null;
@@ -481,7 +489,7 @@ export class Terrain {
     let ch = this.cache.get(index);
     if (ch) return ch;
     const r = mulberry32((this.seed ^ Math.imul(index + 7, 0x9e3779b1)) >>> 0);
-    ch = { rings: [], gems: [], jets: [], spikes: [], gates: [], collapses: [], rails: [], whirls: [], clouds: [], meteors: [], shards: [], caverns: [] };
+    ch = { rings: [], gems: [], jets: [], spikes: [], gates: [], collapses: [], rails: [], whirls: [], clouds: [], meteors: [], shards: [], caverns: [], beasts: [] };
     if (index > 0) {
       const x0 = index * RING_CHUNK;
       const biome = biomeAt(x0);
@@ -520,6 +528,15 @@ export class Terrain {
       // Set-pieces and special features use their own random stream, so adding them never shifts
       // the rings, gems and hazards above.
       const er = mulberry32((this.seed ^ Math.imul(index + 31, 0xc2b2ae35)) >>> 0);
+      // Creatures to surf on: their own random stream, so nothing else moves.
+      if (index >= 3) {
+        const bs = mulberry32((this.seed ^ Math.imul(index + 57, 0x27d4eb2f)) >>> 0);
+        const pick = pickBeast(realmAt(x0 + RING_CHUNK / 2).a, bs);
+        if (pick) {
+          const bx = x0 + 120 + bs() * Math.max(0, RING_CHUNK - pick.len - 280);
+          ch.beasts.push(makeBeast(pick.kind, bx, pick.len, (x) => this.gb(x), bs));
+        }
+      }
       if (index >= 2) {
         if (index % 2 === 0 && er() < 0.9) {
           const rx0 = x0 + 120 + er() * 300;

@@ -6,7 +6,7 @@ export const DIVE = 2.1;
 export const MIN_SPEED = 230;
 export const MAX_SPEED = 2600;
 export const STEP = 1 / 60;
-import { DRAGON_R, RIDE_SPEED, RIDE_TIME, dragonAt } from "./dragon";
+import { beastSlope, beastY, type Beast } from "./beasts";
 /** Backflip speed while holding in the air: one full turn in about 0.87 s. */
 export const FLIP_RATE = 7.2;
 /** How fast the board settles back towards the flight path once you let go. */
@@ -65,9 +65,9 @@ export interface StepEvents {
   storm: boolean;
   /** The Leviathan's rune ring was threaded. */
   rune: boolean;
-  /** A dragon took the spirit on its back / let it go this step. */
-  dragonOn?: boolean;
-  dragonOff?: boolean;
+  /** The board locked on to / left a creature this step. */
+  beastOn?: Beast | null;
+  beastOff?: Beast | null;
 }
 
 export interface Spirit {
@@ -124,9 +124,10 @@ export interface Spirit {
   bless: number;
   chainId: number;
   chainN: number;
-  /** Seconds left on a dragon's back, and the next dragon that can be caught (undefined: no dragons this run). */
-  dragon?: number;
-  dragonNext?: number;
+  /** The creature being ridden, how long, and a short cooldown after leaping off. */
+  beast?: Beast | null;
+  beastT?: number;
+  beastCd?: number;
 }
 
 export const BLESS_TIME = 8;
@@ -203,6 +204,56 @@ function underwater(s: Spirit, t: Terrain, holding: boolean, dt: number, ev: Ste
   }
 }
 
+/** Dive onto a creature from above, or run into the low end of one that stands above the ground: the board locks on. */
+function tryBeast(s: Spirit, t: Terrain, ev: StepEvents): void {
+  if ((s.beastCd ?? 0) > 0 || s.rail || s.whirl) return;
+  const b = t.beastAt(s.x);
+  if (!b) return;
+  const yb = beastY(b, s.x);
+  const before = s.py - beastY(b, s.px);
+  const after = s.y - yb;
+  const above = before >= -2 && after <= 0;
+  const atStart = !b.sub && s.px < b.x0 + 70 && s.x >= b.x0 && after <= 6 && after > -260;
+  if (!above && !atStart) return;
+  s.beast = b;
+  s.beastT = 0;
+  s.coyote = 0;
+  s.speed = clamp(Math.hypot(s.vx, s.vy), MIN_SPEED, MAX_SPEED);
+  s.y = yb;
+  s.grounded = false;
+  s.under = b.sub;
+  s.airRot = 0;
+  s.flow += 250 + (b.x1 - b.x0) * 0.25;
+  ev.beastOn = b;
+}
+
+/** On a creature's back: it carries you along, faster and faster. Let go and you leap off it. */
+function rideBeast(s: Spirit, t: Terrain, holding: boolean, dt: number, ev: StepEvents): void {
+  const b = s.beast!;
+  s.beastT = (s.beastT ?? 0) + dt;
+  if (holding) s.speed = Math.min(MAX_SPEED, s.speed + 240 * dt);
+  const k = beastSlope(b, s.x);
+  const c = 1 / Math.sqrt(1 + k * k);
+  s.x += s.speed * c * dt;
+  s.vx = s.speed * c;
+  s.vy = s.speed * k * c;
+  s.y = beastY(b, s.x);
+  s.angle = Math.atan(k);
+  s.grounded = false;
+  s.under = b.sub;
+  s.airTime = 0;
+  s.airRot = 0;
+  s.holdAir = 0;
+  s.flow += 70 * dt;
+  if (s.x >= b.x1 || (!holding && s.beastT > 0.3)) {
+    s.beast = null;
+    s.beastCd = 0.7;
+    s.vy = Math.max(s.vy, 0) + (b.sub ? 520 : 640);
+    s.under = b.sub && s.y < t.height(s.x);
+    ev.beastOff = b;
+  }
+}
+
 /** Riding a sky-rail: the board follows the ribbon, speeding up a little, until it ends. */
 function grind(s: Spirit, t: Terrain, dt: number, ev: StepEvents): void {
   const r = s.rail!;
@@ -257,6 +308,10 @@ function spin(s: Spirit, t: Terrain, dt: number, ev: StepEvents): void {
 
 /** Ground contact and air flight for one sub-step. */
 function move(s: Spirit, t: Terrain, holding: boolean, dt: number, ev: StepEvents, hazards: boolean): void {
+  if (s.beast) {
+    rideBeast(s, t, holding, dt, ev);
+    return;
+  }
   if (s.rail) {
     grind(s, t, dt, ev);
     return;
@@ -434,48 +489,6 @@ function ringDist2(s: Spirit, rx: number, ry: number, dx: number, dy: number, le
  * One fixed 60 Hz step, split into two sub-steps for stable contact. `hazards` turns on wipe-outs
  * from upside-down landings, spikes and tide gates (off in zen and during the first-run tips).
  */
-/** On a dragon's back: held high, fast, ringed in, gates open. Nothing on the ground can touch you. */
-function ride(s: Spirit, t: Terrain, holding: boolean, dt: number, ev: StepEvents): void {
-  s.dragon = Math.max(0, (s.dragon ?? 0) - dt);
-  s.grounded = false;
-  s.under = false;
-  s.rail = null;
-  s.whirl = null;
-  s.bless = Math.max(s.bless, 0.3);
-  s.surge = Math.max(s.surge, 0.3);
-  s.vx = Math.min(MAX_SPEED, s.vx + (RIDE_SPEED - s.vx) * (1 - Math.exp(-dt * 1.8)));
-  const want = t.height(s.x) + (holding ? 520 : 190);
-  s.y += (want - s.y) * (1 - Math.exp(-dt * 3));
-  s.vy = (s.y - s.py) / dt;
-  s.x += s.vx * dt;
-  s.angle += (Math.atan2(s.vy, s.vx) * 0.8 - s.angle) * (1 - Math.exp(-dt * 6));
-  s.airTime += dt;
-  s.airRot = 0;
-  s.flow += 160 * dt;
-  if (s.y - t.height(s.x) > s.maxAlt) s.maxAlt = s.y - t.height(s.x);
-  if (s.dragon === 0) {
-    ev.dragonOff = true;
-    s.vy = Math.max(0, s.vy) * 0.5;
-  }
-}
-
-/** Flying into a coiled dragon puts you on its back. */
-function catchDragon(s: Spirit, t: Terrain, ev: StepEvents): void {
-  if (s.dragonNext === undefined) return;
-  const d = dragonAt(s.dragonNext);
-  if (s.x > d.x + DRAGON_R) {
-    s.dragonNext = d.n + 1;
-    return;
-  }
-  const dx = s.x - d.x;
-  const dy = s.y - (t.height(d.x) + d.lift);
-  if (dx * dx + dy * dy > DRAGON_R * DRAGON_R) return;
-  s.dragonNext = d.n + 1;
-  s.dragon = RIDE_TIME;
-  s.vx = Math.max(s.vx, 1100);
-  ev.dragonOn = true;
-}
-
 export function step(s: Spirit, t: Terrain, holding: boolean, ev: StepEvents, dt = STEP, hazards = false): void {
   ev.takeoff = false;
   ev.landing = null;
@@ -497,24 +510,22 @@ export function step(s: Spirit, t: Terrain, holding: boolean, ev: StepEvents, dt
   ev.whirlOut = false;
   ev.storm = false;
   ev.rune = false;
-  ev.dragonOn = false;
-  ev.dragonOff = false;
+  ev.beastOn = null;
+  ev.beastOff = null;
   s.frames++;
   s.surge = Math.max(0, s.surge - dt);
   s.surgeCd = Math.max(0, s.surgeCd - dt);
   s.bless = Math.max(0, s.bless - dt);
   s.railCd = Math.max(0, s.railCd - dt);
   s.whirlCd = Math.max(0, s.whirlCd - dt);
+  s.beastCd = Math.max(0, (s.beastCd ?? 0) - dt);
   t.frame = s.frames;
   t.trigger(s.x);
   s.px = s.x;
   s.py = s.y;
-  if ((s.dragon ?? 0) > 0) ride(s, t, holding, dt, ev);
-  else {
-    move(s, t, holding, dt / 2, ev, hazards);
-    move(s, t, holding, dt / 2, ev, hazards);
-    catchDragon(s, t, ev);
-  }
+  move(s, t, holding, dt / 2, ev, hazards);
+  move(s, t, holding, dt / 2, ev, hazards);
+  if (!s.beast) tryBeast(s, t, ev);
 
   const chunk = Math.floor(s.x / RING_CHUNK);
   const dx = s.x - s.px;

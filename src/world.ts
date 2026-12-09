@@ -1,4 +1,5 @@
 import { CANTOS, ROMAN } from "./saga";
+import { BEAST_STEP, type Beast, type BeastKind } from "./beasts";
 import { makeMix, realmAt } from "./realm";
 import { MASTER_CONFIG } from "./config";
 import { GATE_HEIGHT, LEV_EVERY, METEOR_SETTLE, RING_CHUNK, WHIRL_R, gateShut, railY, spikeUp, BEAT_STEPS, type Rail, type Terrain } from "./terrain";
@@ -1546,4 +1547,369 @@ export function lampRoad(v: View, t: Terrain, time: number, upTo: number, passed
     ctx.fill();
     ctx.restore();
   }
+}
+
+/** Colour pairs (back, belly) for each creature. */
+const BEAST_RGB: Record<BeastKind, [string, string]> = {
+  dragon: ["rgb(18,86,96)", "rgb(86,176,160)"],
+  shark: ["rgb(70,92,118)", "rgb(206,220,230)"],
+  boat: ["rgb(120,72,44)", "rgb(176,116,70)"],
+  worm: ["rgb(196,120,66)", "rgb(236,176,110)"],
+  airship: ["rgb(186,170,150)", "rgb(120,104,92)"],
+  whale: ["rgb(120,170,214)", "rgb(226,240,250)"],
+  ray: ["rgb(40,64,120)", "rgb(100,170,220)"],
+};
+
+/**
+ * Creatures to surf on, drawn along their backs: a dragon asleep on the sea bed, sharks, boats, a sand worm,
+ * an airship, an ice whale and a lantern ray. The one being ridden glows.
+ */
+export function beasts(v: View, t: Terrain, time: number, active: Beast | null): void {
+  const { ctx } = v;
+  const s = Math.max(0.6, v.scale);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  chunks(v, (c) => {
+    for (const b of t.chunk(c).beasts) {
+      const sx0 = v.sx(b.x0);
+      const sx1 = v.sx(b.x1);
+      if (sx1 < -80 || sx0 > v.w + 80) continue;
+      drawBeast(v, t, b, time, s, b === active);
+    }
+  });
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
+}
+
+function drawBeast(v: View, t: Terrain, b: Beast, time: number, s: number, on: boolean): void {
+  const { ctx } = v;
+  const n = b.pts.length;
+  const X: number[] = [];
+  const Y: number[] = [];
+  for (let i = 0; i < n; i++) {
+    X.push(v.sx(b.x0 + i * BEAST_STEP));
+    Y.push(v.sy(b.pts[i]));
+  }
+  const [back, belly] = BEAST_RGB[b.kind];
+  /** Thickness below the back at fraction u, in screen pixels. */
+  const th = (u: number): number => {
+    const a = Math.sin(Math.PI * Math.min(1, Math.max(0, u)));
+    switch (b.kind) {
+      case "dragon": return s * (8 + 38 * Math.sin(Math.PI * Math.min(1, u * 0.92 + 0.04)));
+      case "shark": return s * (4 + 26 * Math.pow(a, 0.8));
+      case "boat": return s * (8 + 22 * Math.pow(a, 0.6));
+      case "airship": return s * (14 + 62 * Math.pow(a, 0.7));
+      case "ray": return s * (6 + 30 * Math.pow(a, 0.7));
+      default: return 0;
+    }
+  };
+  ctx.save();
+  // The body: from the back down to the belly (or to the ground for creatures that arch out of it).
+  const arch = b.kind === "worm" || b.kind === "whale";
+  const bot = (i: number): number => (arch ? v.sy(t.height(b.x0 + i * BEAST_STEP)) + 26 * s : Y[i] + th(i / (n - 1)));
+  const g = ctx.createLinearGradient(0, Math.min(...Y), 0, Math.max(...Y.map((_, i) => bot(i))));
+  g.addColorStop(0, back);
+  g.addColorStop(1, belly);
+  ctx.fillStyle = g;
+  ctx.globalAlpha = b.sub ? 0.93 : 1;
+  ctx.beginPath();
+  ctx.moveTo(X[0], Y[0]);
+  for (let i = 1; i < n; i++) ctx.lineTo(X[i], Y[i]);
+  for (let i = n - 1; i >= 0; i--) ctx.lineTo(X[i], bot(i));
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  const last = n - 1;
+  const midI = Math.floor(n / 2);
+  switch (b.kind) {
+    case "dragon": {
+      // Scales, a ridge of spikes, two clawed legs on the bed, a spade tail and a horned head.
+      ctx.strokeStyle = "rgba(8,38,48,0.38)";
+      ctx.lineWidth = Math.max(1, 1.4 * s);
+      for (let i = 2; i < last - 2; i += 2) {
+        const u = i / last;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.arc(X[i] - 4 * s, Y[i] + th(u) * (0.3 + k * 0.25), 7 * s, -0.4, 1.9);
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = "rgb(120,220,190)";
+      for (let i = 2; i < last - 3; i += 1) {
+        const h = (5 + 6 * Math.sin(Math.PI * i / last)) * s;
+        ctx.beginPath();
+        ctx.moveTo(X[i] - 6 * s, Y[i]);
+        ctx.lineTo(X[i] - 1 * s, Y[i] - h);
+        ctx.lineTo(X[i] + 3 * s, Y[i]);
+        ctx.fill();
+      }
+      for (const lf of [0.28, 0.7]) {
+        const i = Math.floor(lf * last);
+        const bedY = v.sy(t.height(b.x0 + i * BEAST_STEP) - 420);
+        ctx.strokeStyle = back;
+        ctx.lineWidth = 15 * s;
+        ctx.beginPath();
+        ctx.moveTo(X[i], Y[i] + th(lf) * 0.6);
+        ctx.quadraticCurveTo(X[i] + 16 * s, (Y[i] + bedY) / 2, X[i] + 6 * s, bedY);
+        ctx.stroke();
+        ctx.lineWidth = 2.6 * s;
+        ctx.strokeStyle = "rgb(236,244,226)";
+        for (let c2 = -1; c2 <= 1; c2++) {
+          ctx.beginPath();
+          ctx.moveTo(X[i] + 6 * s + c2 * 5 * s, bedY);
+          ctx.lineTo(X[i] + 14 * s + c2 * 7 * s, bedY + 7 * s);
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = back;
+      ctx.beginPath();
+      ctx.moveTo(X[0], Y[0]);
+      ctx.quadraticCurveTo(X[0] - 40 * s, Y[0] - 30 * s, X[0] - 78 * s, Y[0] - 8 * s);
+      ctx.quadraticCurveTo(X[0] - 44 * s, Y[0] + 8 * s, X[0] - 74 * s, Y[0] + 30 * s);
+      ctx.quadraticCurveTo(X[0] - 20 * s, Y[0] + 22 * s, X[0], Y[0] + 10 * s);
+      ctx.fill();
+      const hx = X[last];
+      const hy = Y[last];
+      ctx.fillStyle = "rgb(48,128,124)";
+      ctx.beginPath();
+      ctx.moveTo(hx - 10 * s, hy - 6 * s);
+      ctx.quadraticCurveTo(hx + 20 * s, hy - 26 * s, hx + 64 * s, hy - 4 * s);
+      ctx.lineTo(hx + 70 * s, hy + 12 * s);
+      ctx.quadraticCurveTo(hx + 30 * s, hy + 26 * s, hx - 10 * s, hy + 34 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgb(120,220,190)";
+      ctx.lineWidth = 4 * s;
+      for (const o of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(hx + 2 * s, hy - 12 * s + (o > 0 ? 4 * s : 0));
+        ctx.quadraticCurveTo(hx - 20 * s, hy - 40 * s - o * 6 * s, hx - 46 * s, hy - 30 * s + Math.sin(time * 2 + o) * 3 * s);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgb(240,246,236)";
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(hx + (22 + i * 9) * s, hy + 13 * s);
+        ctx.lineTo(hx + (26 + i * 9) * s, hy + 21 * s);
+        ctx.lineTo(hx + (30 + i * 9) * s, hy + 13 * s);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = "lighter";
+      const eg = ctx.createRadialGradient(hx + 22 * s, hy - 4 * s, 0, hx + 22 * s, hy - 4 * s, 22 * s);
+      eg.addColorStop(0, "rgba(150,255,230,0.95)");
+      eg.addColorStop(1, "rgba(150,255,230,0)");
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(hx + 22 * s, hy - 4 * s, 22 * s, 0, Math.PI * 2);
+      ctx.fill();
+      // Lights along its belly, slowly breathing.
+      for (let i = 3; i < last - 2; i += 3) {
+        ctx.fillStyle = `rgba(120,255,214,${0.35 + 0.3 * Math.sin(time * 1.4 + i)})`;
+        ctx.beginPath();
+        ctx.arc(X[i], Y[i] + th(i / last) * 0.82, 3 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case "shark": {
+      ctx.fillStyle = back;
+      const fi = Math.floor(last * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(X[fi] - 16 * s, Y[fi]);
+      ctx.quadraticCurveTo(X[fi] - 2 * s, Y[fi] - 34 * s, X[fi] + 14 * s, Y[fi] - 40 * s);
+      ctx.quadraticCurveTo(X[fi] + 10 * s, Y[fi] - 16 * s, X[fi] + 20 * s, Y[fi]);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(X[0] + 4 * s, Y[0] + 4 * s);
+      ctx.lineTo(X[0] - 40 * s, Y[0] - 28 * s);
+      ctx.quadraticCurveTo(X[0] - 24 * s, Y[0] + 4 * s, X[0] - 38 * s, Y[0] + 34 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(10,20,30,0.55)";
+      ctx.lineWidth = 1.4 * s;
+      for (let k = 0; k < 3; k++) {
+        const i = Math.floor(last * (0.66 + k * 0.05));
+        ctx.beginPath();
+        ctx.moveTo(X[i], Y[i] + 6 * s);
+        ctx.lineTo(X[i] - 3 * s, Y[i] + 20 * s);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgb(8,12,18)";
+      ctx.beginPath();
+      ctx.arc(X[last - 3], Y[last - 3] + 9 * s, 2.6 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgb(250,252,255)";
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(X[last] - (4 + i * 6) * s, Y[last] + 16 * s);
+        ctx.lineTo(X[last] - (1 + i * 6) * s, Y[last] + 22 * s);
+        ctx.lineTo(X[last] - (7 + i * 6) * s, Y[last] + 22 * s);
+        ctx.fill();
+      }
+      break;
+    }
+    case "boat": {
+      const dy = Y[0];
+      ctx.strokeStyle = "rgba(60,30,16,0.6)";
+      ctx.lineWidth = 1.5 * s;
+      for (let k = 1; k < 4; k++) {
+        ctx.beginPath();
+        ctx.moveTo(X[0] + 8 * s, dy + k * 7 * s);
+        ctx.lineTo(X[last] - 8 * s, dy + k * 7 * s);
+        ctx.stroke();
+      }
+      const mx = X[midI];
+      ctx.strokeStyle = "rgb(70,44,26)";
+      ctx.lineWidth = 4 * s;
+      ctx.beginPath();
+      ctx.moveTo(mx, dy);
+      ctx.lineTo(mx, dy - 130 * s);
+      ctx.stroke();
+      ctx.fillStyle = "rgb(246,236,214)";
+      ctx.beginPath();
+      ctx.moveTo(mx + 4 * s, dy - 124 * s);
+      ctx.quadraticCurveTo(mx + 52 * s, dy - 70 * s, mx + 70 * s, dy - 14 * s);
+      ctx.lineTo(mx + 4 * s, dy - 14 * s);
+      ctx.fill();
+      ctx.fillStyle = "rgb(226,92,72)";
+      ctx.beginPath();
+      ctx.moveTo(mx - 4 * s, dy - 118 * s);
+      ctx.lineTo(mx - 44 * s, dy - 24 * s);
+      ctx.lineTo(mx - 4 * s, dy - 24 * s);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(mx, dy - 130 * s);
+      ctx.lineTo(mx + 24 * s, dy - 124 * s + Math.sin(time * 5) * 3 * s);
+      ctx.lineTo(mx, dy - 118 * s);
+      ctx.fill();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = `rgba(255,206,120,${0.6 + 0.2 * Math.sin(time * 3)})`;
+      ctx.beginPath();
+      ctx.arc(X[last] - 14 * s, dy - 12 * s, 6 * s, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case "worm": {
+      ctx.strokeStyle = "rgba(110,52,24,0.55)";
+      ctx.lineWidth = 2.2 * s;
+      for (let i = 2; i < last - 1; i += 2) {
+        ctx.beginPath();
+        ctx.moveTo(X[i], Y[i]);
+        ctx.quadraticCurveTo(X[i] - 8 * s, (Y[i] + bot(i)) / 2, X[i] + 2 * s, bot(i));
+        ctx.stroke();
+      }
+      const hx = X[last];
+      const hy = Y[last];
+      ctx.fillStyle = "rgb(70,26,16)";
+      ctx.beginPath();
+      ctx.ellipse(hx + 6 * s, hy + 18 * s, 22 * s, 30 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgb(250,240,214)";
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2;
+        const px = hx + 6 * s + Math.cos(a) * 22 * s;
+        const py = hy + 18 * s + Math.sin(a) * 30 * s;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - Math.cos(a) * 9 * s, py - Math.sin(a) * 9 * s - 2 * s);
+        ctx.lineTo(px + Math.sin(a) * 3 * s, py - Math.cos(a) * 3 * s);
+        ctx.fill();
+      }
+      break;
+    }
+    case "airship": {
+      ctx.strokeStyle = "rgba(60,48,40,0.5)";
+      ctx.lineWidth = 1.6 * s;
+      for (let i = 3; i < last - 2; i += 3) {
+        ctx.beginPath();
+        ctx.moveTo(X[i], Y[i]);
+        ctx.quadraticCurveTo(X[i] + 6 * s, Y[i] + th(i / last) * 0.6, X[i], Y[i] + th(i / last));
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgb(88,72,60)";
+      ctx.fillRect(X[midI] - 26 * s, Y[midI] + th(0.5) - 2 * s, 52 * s, 20 * s);
+      ctx.fillStyle = back;
+      ctx.beginPath();
+      ctx.moveTo(X[1], Y[1] + th(0.1) * 0.4);
+      ctx.lineTo(X[0] - 24 * s, Y[0] - 22 * s);
+      ctx.lineTo(X[0] - 24 * s, Y[0] + 40 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.lineWidth = 3 * s;
+      const pa = time * 22;
+      ctx.beginPath();
+      ctx.moveTo(X[0] - 30 * s, Y[0] + 9 * s - Math.sin(pa) * 16 * s);
+      ctx.lineTo(X[0] - 30 * s, Y[0] + 9 * s + Math.sin(pa) * 16 * s);
+      ctx.stroke();
+      ctx.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 4; k++) {
+        ctx.fillStyle = `rgba(255,224,150,${0.55 + 0.25 * Math.sin(time * 2 + k)})`;
+        ctx.beginPath();
+        ctx.arc(X[midI] + (k - 1.5) * 12 * s, Y[midI] + th(0.5) + 8 * s, 3 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case "whale": {
+      const tx = X[0];
+      const ty = Y[0];
+      ctx.fillStyle = back;
+      ctx.beginPath();
+      ctx.moveTo(tx + 6 * s, ty);
+      ctx.quadraticCurveTo(tx - 20 * s, ty - 46 * s, tx - 56 * s, ty - 54 * s);
+      ctx.quadraticCurveTo(tx - 34 * s, ty - 22 * s, tx - 40 * s, ty + 4 * s);
+      ctx.quadraticCurveTo(tx - 20 * s, ty - 12 * s, tx + 14 * s, ty + 18 * s);
+      ctx.fill();
+      const hx = X[last];
+      const hy = Y[last];
+      ctx.fillStyle = "rgb(8,24,44)";
+      ctx.beginPath();
+      ctx.arc(hx - 8 * s, hy + 14 * s, 2.8 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(8,24,44,0.6)";
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.arc(hx - 14 * s, hy + 22 * s, 14 * s, 0.2, 1.2);
+      ctx.stroke();
+      ctx.globalCompositeOperation = "lighter";
+      const sp = Y[midI];
+      for (let k = 0; k < 6; k++) {
+        const u = (time * 0.7 + k / 6) % 1;
+        ctx.fillStyle = `rgba(220,240,255,${0.5 * (1 - u)})`;
+        ctx.beginPath();
+        ctx.arc(X[midI] + Math.sin(k * 2.3) * 10 * s * u, sp - u * 70 * s, (3 + 7 * u) * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    default: {
+      // The lantern ray: wide wings, a long tail and soft lights.
+      ctx.fillStyle = back;
+      ctx.beginPath();
+      ctx.moveTo(X[0], Y[0]);
+      ctx.quadraticCurveTo(X[0] - 40 * s, Y[0] + 6 * s, X[0] - 100 * s, Y[0] + 22 * s);
+      ctx.lineTo(X[0] - 100 * s, Y[0] + 24 * s);
+      ctx.fill();
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 2; i < last; i += 3) {
+        ctx.fillStyle = `rgba(150,230,255,${0.4 + 0.3 * Math.sin(time * 2.2 + i)})`;
+        ctx.beginPath();
+        ctx.arc(X[i], Y[i] + th(i / last) * 0.6, 3.4 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.globalCompositeOperation = "source-over";
+  if (on) {
+    // The creature you are riding glows along its back.
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = "rgba(255,236,190,0.75)";
+    ctx.lineWidth = 3.5 * s;
+    ctx.beginPath();
+    ctx.moveTo(X[0], Y[0]);
+    for (let i = 1; i < n; i++) ctx.lineTo(X[i], Y[i]);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

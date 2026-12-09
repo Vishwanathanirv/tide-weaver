@@ -27,7 +27,7 @@ import { ROAD_STEP } from "./world";
 import { rollStory, BEATS, dueBeat, lineSeconds, type Beat, type Line } from "./story";
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
 import { gainOf, orbsIn, touches, type Orb } from "./boosts";
-import { dragonsIn, type Dragon } from "./dragon";
+import { BEAST_NAME } from "./beasts";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
 import { REALMS, realmAt, makeMix, realmOrder, setRealmOrder } from "./realm";
 import { ODDITIES, landmarkX } from "./world";
@@ -394,7 +394,6 @@ function newRun(retry = false): void {
   boardFx = board.fx;
   spirit = makeSpirit(terrain, board.dive, board.flip, board.reach, pullOf(save.up.magnet), surgeCoolOf(save.up.core), startSpeedOf(save.up.boost));
   runUp = { magnet: save.up.magnet, core: save.up.core, boost: save.up.boost };
-  if (!trial) spirit.dragonNext = 0;
   usedWind = false;
   pitchChain = 0;
   runTracked = false;
@@ -1031,16 +1030,6 @@ function boostStep(dt: number): void {
   }
 }
 
-const dragonBuf: Dragon[] = [];
-const dragonView: { x: number; y: number }[] = [];
-function dragonsForFrame(): typeof dragonView {
-  dragonView.length = 0;
-  if (spirit.dragonNext === undefined) return dragonView;
-  dragonsIn(spirit.x - 1500, spirit.x + 2600, dragonBuf);
-  for (const d of dragonBuf) if (d.n >= (spirit.dragonNext ?? 0)) dragonView.push({ x: d.x, y: terrain.height(d.x) + d.lift });
-  return dragonView;
-}
-
 function orbsForFrame(): typeof orbView {
   orbsIn(spirit.x - 1500, spirit.x + 2600, orbBuf);
   orbView.length = 0;
@@ -1142,16 +1131,20 @@ if (import.meta.env.DEV) (window as unknown as { __tw: unknown }).__tw = {
       }
       return o ? { x: o.x, kind: o.kind } : null;
     },
-    // Moves the rider to just before the next dragon.
-    dragon: () => {
-      dragonsIn(spirit.x + 300, spirit.x + 90000, dragonBuf);
-      const d = dragonBuf[0];
-      if (d) {
-        spirit.dragonNext = d.n;
-        spirit.x = spirit.px = d.x - 160;
-        spirit.y = spirit.py = terrain.height(d.x) + d.lift;
+    // Moves the rider to just before the next creature of this kind (or any).
+    beast: (kind?: string) => {
+      for (let c = Math.floor(spirit.x / 2000) + 1; c < Math.floor(spirit.x / 2000) + 400; c++) {
+        const b = terrain.chunk(c).beasts.find((q) => !kind || q.kind === kind);
+        if (b) {
+          spirit.x = spirit.px = b.x0 - 200;
+          spirit.y = spirit.py = terrain.height(b.x0) + (b.sub ? -200 : 260);
+          spirit.vy = 0;
+          spirit.vx = 700;
+          if (b.sub) spirit.under = true;
+          return { kind: b.kind, x: b.x0 };
+        }
       }
-      return d ? d.x : null;
+      return null;
     },
     nights: () => ({ ...save.nights, run: { ...nightRun } }),
     story: (id: string) => {
@@ -2331,14 +2324,13 @@ function tick(dt: number): void {
   sagaStep();
   huntStep(dt);
   boostStep(dt);
-  if (ev.dragonOn) {
-    renderer.pulse(spirit.x, spirit.y, 1.4);
+  if (ev.beastOn) {
+    renderer.pulse(spirit.x, spirit.y, 1.2);
     score.boost("gale");
-    score.boost("lamp");
-    whisper("A dragon takes you. Hold to climb, let go to skim.");
-    buzz(60);
+    whisper(`You ride ${BEAST_NAME[ev.beastOn.kind]}. Hold to stay on, let go to leap.`);
+    buzz(40);
   }
-  if (ev.dragonOff) whisper("The dragon lets you go.");
+  if (ev.beastOff) renderer.pulse(spirit.x, spirit.y, 0.8);
   trialStep(dt);
   sightStep();
   clock += dt;
@@ -2947,8 +2939,6 @@ function frame(now: number): void {
     hunter: hunter.active && hunter.gap < GAP_MAX ? hunter : null,
     orbs: started && !over && mode !== "zen" && (!trial || trial.orbs) ? orbsForFrame() : [],
     echo: echoLeft,
-    dragons: started && !over ? dragonsForFrame() : [],
-    ride: spirit.dragon ?? 0,
   });
   if (clips.active) drawClip();
   if (hudFrame++ % 6 === 0) {
