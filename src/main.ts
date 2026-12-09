@@ -23,6 +23,7 @@ import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { temperRun } from "./temper";
 import { TRIALS, nextTrial, recordTrial, starText, totalStars, type Trial, type TrialStat } from "./trials";
+import { ROAD_STEP } from "./world";
 import { rollStory, BEATS, dueBeat, lineSeconds, type Beat, type Line } from "./story";
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
 import { gainOf, orbsIn, touches, type Orb } from "./boosts";
@@ -366,6 +367,7 @@ function bestFlow(): number {
 /** The ground temper this run was built on, and whether this run has been counted yet. */
 let runTemper = 0;
 let tempered = false;
+const roadPassed = new Set<number>();
 
 function newRun(retry = false): void {
   const seed = mode === "daily" ? hashString("daily:" + today) : hashString("seed:" + seedLabel);
@@ -374,6 +376,7 @@ function newRun(retry = false): void {
   tempered = false;
   setRealmOrder(trial ? null : seed);
   rollStory(realmOrder(), Math.random);
+  roadPassed.clear();
   if (!trial) rollOpening(Math.random);
   skySeq = [];
   // Every ride is coloured differently: hue turned by up to about 70 degrees. Daily and Trials turn it from their fixed seed so everyone sees the same.
@@ -394,6 +397,8 @@ function newRun(retry = false): void {
     spirit.x = spirit.px = Number(params.get("km")) * 10000;
     spirit.y = spirit.py = terrain.height(spirit.x) + 220;
   }
+  // Dev only: ?road=N pretends you once rode N km, to look at the Lamp Road.
+  if (import.meta.env.DEV && params.get("road")) save.bestDistance = Number(params.get("road")) * 10000;
   // Dev only: ?style=N fixes one of the five skies.
   if (import.meta.env.DEV && params.get("style")) save.sky = Number(params.get("style"));
   // Dev only: ?streak=N starts with that streak, to look at the escort craft.
@@ -2555,6 +2560,16 @@ function tick(dt: number): void {
   const biome = biomeAt(spirit.x);
   if (biome !== lastBiome) lastBiome = biome;
   // Crossing into a realm names it.
+  // The Lamp Road: relight the lamps of your earlier rides as you pass them.
+  if (started && !over && mode === "journey" && !trial) {
+    const n = Math.floor(spirit.x / ROAD_STEP);
+    if (n >= 1 && n * ROAD_STEP <= save.bestDistance && !roadPassed.has(n)) {
+      roadPassed.add(n);
+      run.light = Math.min(1, run.light + 0.04);
+      score.note(4 + (n % 6), 1, 0.45);
+      if (roadPassed.size === 1) toast("Your lamps from before still burn");
+    }
+  }
   realmAt(spirit.x, hudMix);
   const realmNow = hudMix.k > 0.5 ? hudMix.b : hudMix.a;
   if (realmNow !== lastRealm) {
@@ -2878,6 +2893,8 @@ function frame(now: number): void {
     light: mode === "zen" ? 1 : run.light,
     tier: run.tier,
     bestX: mode === "journey" && save.bestDistance > 2000 ? save.bestDistance : -1,
+    roadTo: mode === "journey" && !trial ? save.bestDistance : 0,
+    roadPassed,
     frame: vs.frames,
     hazardsLive: hazardsOn(),
     shake: save.shake,

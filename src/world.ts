@@ -1511,3 +1511,39 @@ export function albatross(v: View, x: number, y: number, time: number, a: number
   ctx.fill();
   ctx.restore();
 }
+
+/** The Lamp Road: a small lamp every 500 m as far as you have ever ridden. Dim until you pass it this ride, then it burns. */
+export const ROAD_STEP = 5000;
+export function lampRoad(v: View, t: Terrain, time: number, upTo: number, passed: ReadonlySet<number>): void {
+  const { ctx } = v;
+  const s = Math.max(0.6, v.scale);
+  const last = Math.floor(upTo / ROAD_STEP);
+  for (let n = 1; n <= last; n++) {
+    const x = n * ROAD_STEP;
+    const sx = v.sx(x);
+    if (sx < -80 || sx > v.w + 80) continue;
+    const lit = passed.has(n);
+    const base = v.sy(t.height(x));
+    const top = base - 120 * s;
+    const flick = lit ? 0.85 + 0.15 * Math.sin(time * 3 + n) : 0.35;
+    ctx.save();
+    ctx.strokeStyle = lit ? "rgba(255,226,170,0.7)" : "rgba(200,190,170,0.35)";
+    ctx.lineWidth = 2 * s;
+    ctx.beginPath();
+    ctx.moveTo(sx, base);
+    ctx.lineTo(sx, top);
+    ctx.stroke();
+    ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(sx, top, 0, sx, top, (lit ? 70 : 34) * s);
+    g.addColorStop(0, `rgba(255,214,150,${0.6 * flick})`);
+    g.addColorStop(1, "rgba(255,214,150,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(sx - 70 * s, top - 70 * s, 140 * s, 140 * s);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = lit ? "rgb(255,240,205)" : "rgb(190,176,150)";
+    ctx.beginPath();
+    ctx.arc(sx, top, 5 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}

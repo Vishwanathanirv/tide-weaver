@@ -31,6 +31,7 @@ Free browser game by coralctrl. Vanilla TypeScript + Vite, Canvas 2D, Web Audio.
 - `tests/` physics determinism, run rules, juice, terrain, saves, music
 
 ## Rules
+- Lamp Road: world.ts lampRoad draws a lamp every ROAD_STEP (500 m) up to save.bestDistance; main.ts relights each once per Journey ride (+0.04 light, a chime). Rules only. Dev: ?road=N km.
 - Realm order: the Tides open and the Hollow ends the first lap; the three realms between change with the ride seed (setRealmOrder in realm.ts; Trials keep the fixed order). Ghost VERSION is 13.
 - Look: a desert of five skies (Amber Dusk, Blue Hour, Ember Night, Noon Gold, Dust Storm), flat layered dunes with a lit crest and a shaded lee; nothing blue or watery. Sound: D minor, slow, no crackle or hats. Keep the HUD to score, light, multiplier and the one ask.
 - Storage keys and ids keep their old names (tide-weaver.*, the tide aura, relic and Canto ids) so existing saves load; only the words on screen changed.

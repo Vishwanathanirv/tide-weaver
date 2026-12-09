@@ -8,7 +8,7 @@ import { mulberry32 } from "./rng";
 import { Damp, approach, flow } from "./ease";
 import type { CalloutKind } from "./juice";
 import { Surfer } from "./surfer";
-import { abyss, albatross, birds, cantoGates, caustics, caverns, meteors, deepLife, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, rails, shrines, thunderheads, whirls, type View } from "./world";
+import { abyss, albatross, birds, cantoGates, lampRoad, caustics, caverns, meteors, deepLife, framing, hazards, landmarks, leviathan, life, observatory, perched, pod, rails, shrines, thunderheads, whirls, type View } from "./world";
 
 type RGB = [number, number, number];
 
@@ -280,6 +280,9 @@ export interface FrameState {
   tier: number;
   /** World x of the best distance so far, or -1. */
   bestX: number;
+  /** The Lamp Road: how far your old lamps stand (0 = none) and which you have passed this ride. */
+  roadTo: number;
+  roadPassed: ReadonlySet<number>;
   /** Physics frame, for beat-timed hazards. */
   frame: number;
   /** Hazards can hurt (journey and daily, after the tips). */
@@ -852,6 +855,7 @@ export class Renderer {
     rails(this.view, f.terrain, f.time, f.spirit.rail);
     shrines(this.view, f.terrain, f.time, f.spirit.chainId, f.spirit.chainN, f.spirit.bless);
     cantoGates(this.view, f.terrain, f.time);
+    if (f.roadTo > 0) lampRoad(this.view, f.terrain, f.time, f.roadTo, f.roadPassed);
     this.ringsLayer(f);
     this.runes(f);
     this.seaLayer(f, wt);
