@@ -62,7 +62,9 @@ describe("riding a beast", () => {
     for (let i = 0; i < 60 * 6 && !off; i++) {
       step(s, t, i < 80, ev, 1 / 60, true);
       if (ev.beastOn) on = true;
-      if (s.beast) expect(Math.abs(s.y - beastY(s.beast, s.x))).toBeLessThan(1e-6);
+      // The rider eases onto the deck over about a quarter second, then rides exactly on it.
+      if (s.beast && (s.beastT ?? 0) > 0.3) expect(Math.abs(s.y - beastY(s.beast, s.x))).toBeLessThan(1e-6);
+      if (s.beast) expect(Math.abs(s.y - beastY(s.beast, s.x))).toBeLessThan(300);
       if (ev.beastOff) off = true;
     }
     expect(on).toBe(true);

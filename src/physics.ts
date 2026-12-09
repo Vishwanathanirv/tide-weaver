@@ -132,6 +132,8 @@ export interface Spirit {
   beastCd?: number;
   /** The creature last skimmed, so one pass pays once. */
   grazeX?: number;
+  /** How far off the deck the rider was when it latched; it settles to the deck over a quarter second. */
+  beastDy?: number;
 }
 
 export const BLESS_TIME = 8;
@@ -223,7 +225,9 @@ function tryBeast(s: Spirit, t: Terrain, ev: StepEvents): void {
   s.beastT = 0;
   s.coyote = 0;
   s.speed = clamp(Math.hypot(s.vx, s.vy), MIN_SPEED, MAX_SPEED);
-  s.y = yb;
+  // No jump onto the deck: the rider starts where it is and eases down (or up) to the creature.
+  s.beastDy = clamp(s.y - yb, -260, 120);
+  if (!b.sub) s.y = Math.max(s.y, t.height(s.x) + 0.5);
   s.grounded = false;
   s.under = b.sub;
   s.airRot = 0;
@@ -241,7 +245,9 @@ function rideBeast(s: Spirit, t: Terrain, holding: boolean, dt: number, ev: Step
   s.x += s.speed * c * dt;
   s.vx = s.speed * c;
   s.vy = s.speed * k * c;
-  s.y = beastY(b, s.x);
+  const e = Math.min(1, s.beastT / 0.28);
+  s.y = beastY(b, s.x) + (s.beastDy ?? 0) * (1 - e * e * (3 - 2 * e));
+  if (!b.sub) s.y = Math.max(s.y, t.height(s.x) + 0.5);
   s.angle = Math.atan(k);
   s.grounded = false;
   s.under = b.sub;

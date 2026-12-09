@@ -1590,11 +1590,11 @@ export class Renderer {
     if (k < 0.02) return;
     const { ctx, w, h } = this;
     const g = ctx.createLinearGradient(0, 0, 0, h * 0.62);
-    g.addColorStop(0, `rgba(12,10,22,${0.7 * k})`);
+    g.addColorStop(0, `rgba(12,10,22,${0.42 * k})`);
     g.addColorStop(1, "rgba(12,10,22,0)");
     ctx.fillStyle = g;
     ctx.fillRect(-20, -20, w + 40, h * 0.62 + 20);
-    ctx.fillStyle = `rgba(30,28,46,${0.8 * k})`;
+    ctx.fillStyle = `rgba(30,28,46,${0.5 * k})`;
     const span = w + 400;
     for (let i = 0; i < 9; i++) {
       const cx = ((((i * 263 - this.camX * 0.05 * this.scale - f.time * 5) % span) + span) % span) - 200;
@@ -1604,7 +1604,7 @@ export class Renderer {
     const p = (f.time % 5.3) / 0.5;
     if (p < 1 && f.flashes && !f.reducedMotion) {
       const flash = (p < 0.2 ? p / 0.2 : (1 - p) / 0.8) * (0.6 + 0.4 * Math.sin(p * 40));
-      ctx.fillStyle = `rgba(255,214,170,${0.28 * flash * k})`;
+      ctx.fillStyle = `rgba(255,214,170,${0.16 * flash * k})`;
       ctx.fillRect(-20, -20, w + 40, h + 40);
     }
   }
@@ -1648,9 +1648,10 @@ export class Renderer {
     const sy = this.sy(py);
     const col = mixPal(f.weights, (p) => p.skyBot, this.tmp2);
     const r = `${(col[0] * 0.5) | 0},${(col[1] * 0.55) | 0},${(col[2] * 0.7) | 0}`;
-    const g = ctx.createRadialGradient(sx, sy, h * 0.16, sx, sy, Math.max(w, h) * 0.75);
+    // A thin mist at the edges: the rider and the way ahead always stay in clear air.
+    const g = ctx.createRadialGradient(sx, sy, h * 0.32, sx, sy, Math.max(w, h) * 0.85);
     g.addColorStop(0, `rgba(${r},0)`);
-    g.addColorStop(1, `rgba(${r},${0.78 * f.fog})`);
+    g.addColorStop(1, `rgba(${r},${0.46 * f.fog})`);
     ctx.fillStyle = g;
     ctx.fillRect(-20, -20, w + 40, h + 40);
   }
