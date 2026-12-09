@@ -22,7 +22,7 @@ describe("run rules", () => {
     }
     expect(ended).toBe(true);
     expect(run.time).toBeGreaterThan(30);
-    expect(run.time).toBeLessThan(44);
+    expect(run.time).toBeLessThan(62);
     expect(run.cause.length).toBeGreaterThan(10);
   });
 

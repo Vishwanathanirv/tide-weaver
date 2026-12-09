@@ -33,13 +33,13 @@ describe("idleness", () => {
     expect(lazyness(500)).toBe(1);
   });
 
-  it("a player who touches nothing runs out of light within about fifteen seconds", () => {
+  it("a player who touches nothing runs out of light within a short while", () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       for (const gentle of [false, true]) {
         const r = play(seed, () => false, gentle);
         expect(r.run.ended).toBe(true);
-        expect(r.secs).toBeLessThan(16);
-        expect(r.km).toBeLessThan(1);
+        expect(r.secs).toBeLessThan(70);
+        expect(r.km).toBeLessThan(3);
       }
     }
   });
@@ -61,7 +61,7 @@ describe("idleness", () => {
 
   it("gliding with no input earns almost nothing and never raises the tier", () => {
     const r = play(7, () => false, false);
-    expect(r.run.score).toBeLessThan(150);
+    expect(r.run.score).toBeLessThan(200);
     expect(r.run.tier).toBe(0);
   });
 

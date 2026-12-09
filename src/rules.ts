@@ -11,8 +11,8 @@ export const TIERS = ["Calm", "Flowing", "Radiant", "Transcendent"] as const;
 export const TIER_AT = [0, 12, 30, 55];
 export const KM = 10000;
 
-const DRAIN = 1 / 40;
-const SLOW_DRAIN = 1 / 24;
+const DRAIN = 1 / 55;
+const SLOW_DRAIN = 1 / 34;
 const SLOW_SPEED = 380;
 /** Seconds with no press before idleness starts to cost light, and how long it takes to reach full effect. */
 export const IDLE_FREE = 3;
@@ -118,7 +118,7 @@ export function updateRun(r: Run, s: Spirit, ev: StepEvents, dx: number, dt: num
   let d = (slow ? SLOW_DRAIN : DRAIN) * dt;
   // The first-run grace never covers sitting still; idleness drains up to four times faster.
   if (r.gentle && lazy === 0) d *= 0.35;
-  d *= 1 + 3 * lazy;
+  d *= 1 + 1.4 * lazy;
   d *= r.vessel;
   r.light -= d;
   if (s.rail) r.light += 0.1 * dt;

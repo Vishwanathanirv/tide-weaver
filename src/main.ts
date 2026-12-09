@@ -1560,16 +1560,7 @@ function openPause(): void {
       ${modeButton()}
     </div>
     <div class="row">
-      <button data-act="share">Share run</button>
-      <button data-act="postcard">Save postcard</button>
-      <button data-act="auras">Auras & milestones</button>
       <button data-act="settings">Settings</button>
-    </div>
-    <div class="row">
-      <button data-act="goals">Goals · rank ${save.rank + 1}</button>
-      ${voyageKnown() ? `<button data-act="voyage">Voyage · ${save.saga.relics.length}/${CANTOS.length}</button>` : ""}
-      <button data-act="trials">Trials · ${totalStars(save.trials)}★</button>
-      <button data-act="workshop">Workshop · ${save.bank} gems</button>
     </div>
     <p class="small">${mode === "zen" ? "Zen: no light to keep, the road goes on forever." : "Perfect dives and rings refill your light. Keep it burning."}</p>
   `);
@@ -1757,17 +1748,7 @@ function openGameOver(): void {
       <button class="primary big" data-act="again" data-autofocus>Ride again <kbd>Space</kbd></button>
       ${!usedWind && mode !== "zen" && rewardedAvailable() ? `<button data-act="windad">Watch to continue · free</button>` : ""}
       ${!usedWind && mode !== "zen" ? `<button data-act="wind" ${save.bank >= WIND_COST ? "" : "data-poor"}>Second Wind · ${WIND_COST} gems</button>` : ""}
-      <button data-act="share">Challenge a friend</button>
-      <button data-act="postcard">Postcard</button>
-    </div>
-    <div class="row">
-      ${mode === "daily" ? `<button data-act="journey">Journey mode</button>` : `<button data-act="daily">Today's ride</button>`}
-      <button data-act="zen">Zen mode</button>
-      <button data-act="trials">Trials</button>
-      <button data-act="goals">Goals</button>
-      ${voyageKnown() ? `<button data-act="voyage">Voyage</button>` : ""}
-      <button data-act="workshop">Workshop</button>
-      <button data-act="auras">Auras & milestones</button>
+      <button data-act="settings">Settings</button>
     </div>
   `);
 }

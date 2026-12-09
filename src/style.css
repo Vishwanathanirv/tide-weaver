@@ -742,18 +742,19 @@ kbd {
   position: absolute;
   right: max(14px, env(safe-area-inset-right));
   bottom: max(18px, env(safe-area-inset-bottom));
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
-  border: 1px solid var(--line);
-  background: rgba(10, 12, 30, 0.55);
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--ink);
   font: 700 12px var(--round);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   pointer-events: auto;
   touch-action: none;
-  opacity: 0.45;
+  opacity: 0.55;
+  -webkit-tap-highlight-color: transparent;
   transition: opacity 0.2s, box-shadow 0.2s;
 }
 
