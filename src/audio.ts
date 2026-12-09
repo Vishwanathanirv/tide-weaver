@@ -238,6 +238,7 @@ export class Score {
 
   setMuted(m: boolean): void {
     this.muted = m;
+    (window as unknown as { ccCalm?: { mute(m: boolean): void } }).ccCalm?.mute(m);
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.85, this.ctx.currentTime, 0.08);
   }
 

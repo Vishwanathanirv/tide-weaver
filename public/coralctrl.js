@@ -191,3 +191,110 @@
     if (started && active >= 3) post("beat", { sec: Math.min(40, active) });
   });
 })();
+
+/*
+ * Calm: a warm breathing light and a soft hum that sit on top of the game. Nothing in the game is removed.
+ * One button in the left dock turns it off. The hum follows the game's own mute.
+ */
+(function () {
+  "use strict";
+  var KEY = "cc-calm";
+  var on = true;
+  try { on = localStorage.getItem(KEY) !== "0"; } catch (e) { /* private mode */ }
+  var muted = false;
+  var states = [];
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- sound: every context the game opens gets a soft top end and a slow hum underneath
+  var AC = window.AudioContext || window.webkitAudioContext;
+  function descriptor(proto, name) {
+    while (proto) { var d = Object.getOwnPropertyDescriptor(proto, name); if (d) return d; proto = Object.getPrototypeOf(proto); }
+    return null;
+  }
+  var CHORDS = [
+    [73.42, 110, 146.83, 185, 220, 329.63],
+    [98, 146.83, 196, 246.94, 293.66, 392],
+    [87.31, 130.81, 174.61, 220, 261.63, 349.23],
+    [73.42, 110, 146.83, 164.81, 220, 293.66]
+  ];
+  function level() { return on && !muted ? 1 : 0; }
+  function apply() {
+    states.forEach(function (s) {
+      var t = s.ctx.currentTime;
+      s.lp.frequency.setTargetAtTime(on ? 5600 : 22000, t, 0.3);
+      s.pad.gain.setTargetAtTime(level() * 0.9, t, 1.2);
+    });
+  }
+  if (AC && !window.__ccCalmAudio) {
+    window.__ccCalmAudio = true;
+    var real = descriptor(AC.prototype, "destination").get;
+    var Patched = function (opts) {
+      var ctx = opts === undefined ? new AC() : new AC(opts);
+      try {
+        var inlet = ctx.createGain();
+        var lp = ctx.createBiquadFilter();
+        lp.type = "lowpass"; lp.frequency.value = on ? 5600 : 22000; lp.Q.value = 0.4;
+        var dest = real.call(ctx);
+        inlet.connect(lp); lp.connect(dest);
+        Object.defineProperty(ctx, "destination", { get: function () { return inlet; }, configurable: true });
+        // the hum: six sines, a low-pass, a ten second swell
+        var pad = ctx.createGain(); pad.gain.value = 0;
+        var swell = ctx.createGain(); swell.gain.value = 0.5;
+        var warm = ctx.createBiquadFilter(); warm.type = "lowpass"; warm.frequency.value = 820; warm.Q.value = 0.3;
+        var lfo = ctx.createOscillator(); lfo.frequency.value = 0.1;
+        var depth = ctx.createGain(); depth.gain.value = 0.4;
+        lfo.connect(depth); depth.connect(swell.gain); lfo.start();
+        var oscs = CHORDS[0].map(function (f, i) {
+          var o = ctx.createOscillator(); o.type = i % 3 === 2 ? "triangle" : "sine"; o.frequency.value = f; o.detune.value = (i - 2.5) * 3;
+          var g = ctx.createGain(); g.gain.value = 0.014 * (i < 2 ? 1.4 : 0.9);
+          o.connect(g); g.connect(warm); o.start();
+          return o;
+        });
+        warm.connect(swell); swell.connect(pad); pad.connect(dest);
+        var st = { ctx: ctx, lp: lp, pad: pad };
+        states.push(st);
+        var n = 0;
+        var timer = setInterval(function () {
+          if (ctx.state === "closed") { clearInterval(timer); return; }
+          n = (n + 1) % CHORDS.length;
+          oscs.forEach(function (o, i) { o.frequency.setTargetAtTime(CHORDS[n][i], ctx.currentTime, 4); });
+        }, 22000);
+        apply();
+      } catch (e) { /* keep the game's own sound untouched */ }
+      return ctx;
+    };
+    Patched.prototype = AC.prototype;
+    window.AudioContext = Patched;
+    if (window.webkitAudioContext) window.webkitAudioContext = Patched;
+  }
+
+  // ---- light: a warm glow that rises and falls about six times a minute
+  var css = document.createElement("style");
+  css.textContent =
+    "#cc-calm{position:fixed;inset:0;z-index:8000;pointer-events:none;opacity:0;transition:opacity 1.6s ease;" +
+    "background:radial-gradient(ellipse 80% 60% at 50% 38%,rgba(255,206,150,.10),rgba(255,206,150,0) 70%),radial-gradient(ellipse 120% 100% at 50% 50%,rgba(0,0,0,0) 55%,rgba(24,10,8,.34) 100%);mix-blend-mode:normal}" +
+    "#cc-calm.on{opacity:1}#cc-calm i{position:absolute;inset:0;background:radial-gradient(ellipse 70% 55% at 50% 42%,rgba(255,222,176,.07),rgba(255,222,176,0) 72%);animation:ccbreathe 10s ease-in-out infinite}" +
+    "@keyframes ccbreathe{0%,100%{opacity:.15}45%{opacity:1}}" +
+    "@media (prefers-reduced-motion:reduce){#cc-calm i{animation:none;opacity:.5}}" +
+    "#cc-dock #cc-cb.on{opacity:1;border-color:rgba(255,214,170,.85);color:#ffd9ad}";
+  document.head.appendChild(css);
+  var veil = document.createElement("div");
+  veil.id = "cc-calm"; veil.setAttribute("aria-hidden", "true"); veil.innerHTML = "<i></i>";
+  var btn = document.createElement("button");
+  btn.id = "cc-cb"; btn.setAttribute("aria-label", "Calm"); btn.title = "Calm: warm light and a soft hum";
+  btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 21c-4-3-7-6-7-10a4.5 4.5 0 0 1 7-3.5A4.5 4.5 0 0 1 19 11c0 4-3 7-7 10z"/></svg>';
+  function paint() { veil.classList.toggle("on", on); btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); }
+  btn.addEventListener("click", function () {
+    on = !on;
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) { /* ignore */ }
+    paint(); apply();
+  });
+  function mount() {
+    document.body.appendChild(veil);
+    var dock = document.getElementById("cc-dock");
+    if (dock) dock.insertBefore(btn, dock.firstChild);
+    paint();
+  }
+  document.body ? mount() : document.addEventListener("DOMContentLoaded", mount);
+  window.ccCalm = { mute: function (m) { muted = !!m; apply(); } };
+})();
