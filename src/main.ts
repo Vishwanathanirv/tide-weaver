@@ -20,6 +20,7 @@ import { Governor, budgetScale } from "./governor";
 import { setStats, statsConfigured, track } from "./telemetry";
 import { gameplay, rewarded, rewardedAvailable } from "./ads";
 import { advance as advanceStreak, loadStreak, saveStreak } from "./streak";
+import { paceCalm } from "./pace";
 import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { temperRun } from "./temper";
@@ -1188,6 +1189,11 @@ function huntStep(dt: number): void {
     if (hunter.active && (mode === "zen" || over)) hunter.active = false;
     return;
   }
+  // The last 20 s of every 65 are an open glide: the Hunter falls back and no new hunt starts.
+  if (!trial && paceCalm(spirit.frames / 60)) {
+    if (hunter.active) hunter.gap = Math.min(GAP_MAX, hunter.gap + 220 * dt);
+    return;
+  }
   const ev2 = hunterStep(hunter, dt, { x: spirit.x, speed: currentSpeed(spirit), grounded: spirit.grounded, under: spirit.under, lure: echoLeft > 0 });
   if (ev2 === "caught") {
     nightRun.caught = true;
@@ -1324,8 +1330,16 @@ function syncClips(): void {
   else if (!save.clips) clips.stop();
 }
 
+/** The rider look in a friend's link: skin and scarf, worn for that link only. */
+const linkKit: { skin: string; scarf: string } | null = (() => {
+  const k = new URLSearchParams(location.search).get("k");
+  if (!linkGhost || !k) return null;
+  const [skin, scarf] = k.split(".");
+  return SKINS.some((x) => x.id === skin) && SCARVES.some((x) => x.id === scarf) ? { skin, scarf } : null;
+})();
+
 function applyGear(): void {
-  const sc = scarfOf(save.scarf);
+  const sc = scarfOf(linkKit?.scarf ?? save.scarf);
   renderer.setTrail(sc.trail);
   scarfLen = sc.scarf;
 }
@@ -1605,6 +1619,7 @@ function shareUrl(): string {
   const g = ghostCode();
   const u = new URL(baseUrl());
   if (save.lens !== "surprise") u.searchParams.set("l", save.lens);
+  u.searchParams.set("k", save.skin + "." + save.scarf);
   if (g) u.hash = "g=" + g;
   return u.toString();
 }
@@ -3120,7 +3135,7 @@ function frame(now: number): void {
     surgeReady: started && canSurge(),
     ghost: replay && ghostFade > 0 ? ghostView : null,
     rival: rival && started && !over ? rivalView : null,
-    skin: save.skin,
+    skin: linkKit?.skin ?? save.skin,
     board: runBoard,
     title: titleOn && !started,
     intro: introK,

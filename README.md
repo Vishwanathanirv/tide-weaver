@@ -71,9 +71,13 @@ A lantern tower stands every 2 km from 1.5 km. Passing one relights you and save
 
 The title keeps the sky clear for the name and the prompt, with sound and full screen in the corner and everything else behind More. In a run the top bar is sound, pause and full screen. The light gauge sits under the flow count and pulses below 25%. The progress bar shows realm and Beacon ticks with a glowing position dot. Zone banners wait above Canto cards.
 
+## Pacing
+
+Every 65 seconds the last 20 are an open glide: the Hunter falls back and no new hunt starts. Trials keep their own rules.
+
 ## Streak and sharing
 
-Riding on consecutive days builds a streak; every third day earns a Streak Freeze, which covers one missed day (two kept at most). Flow tiers are Drifter, Lucid, Mythic and Ascendant. The end screen can copy the result, and when you beat a ghost you raced from a link it offers a revenge link that carries your ride back. No account, no server.
+Riding on consecutive days builds a streak; every third day earns a Streak Freeze, which covers one missed day (two kept at most). Flow tiers are Drifter, Lucid, Mythic and Ascendant. The end screen can copy the result, and when you beat a ghost you raced from a link it offers a revenge link that carries your ride back. Links also carry the art style and the rider's skin and scarf, worn for that link only. No account, no server.
 
 ## The Hunter
 
