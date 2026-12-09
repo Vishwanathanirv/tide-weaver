@@ -2,7 +2,7 @@
 
 A hooded rider crosses broken worlds on a glowing board. Hold to dive down a slope, let go to fly off the crest. Every dive, ring and apex plays a note, so every run composes its own score. Something follows by the sound of your board.
 
-A coralctrl game. Free, in the browser, no sign-up. Play: https://tide-weaver.vishwanathanirv.workers.dev/
+A coralctrl game. Free, in the browser, no sign-up. Play: https://wind-weaver.coralctrl.workers.dev/
 
 ## Play
 
