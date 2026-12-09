@@ -21,7 +21,7 @@ export const QUEST_DEFS: readonly QuestDef[] = [
   { id: "surge", text: (n) => `Surge ${n} times in one run`, targets: [3, 4, 6, 8] },
   { id: "km", text: (n) => `Ride ${n} km in one run`, targets: [3, 4, 6, 8] },
   { id: "streak", text: (n) => `A streak of ${n} perfect dives`, targets: [8, 12, 16, 22] },
-  { id: "tier", text: () => "Reach the Radiant tier", targets: [2, 3, 3, 3] },
+  { id: "tier", text: () => "Reach the Mythic tier", targets: [2, 3, 3, 3] },
   { id: "thread", text: (n) => `Thread ${n} split rings`, targets: [2, 3, 4, 6] },
   { id: "doubleFlip", text: (n) => (n > 1 ? `Land ${n} double backflips` : "Land a double backflip"), targets: [1, 2, 3, 4] },
   { id: "surgeRing", text: (n) => `Catch ${n} rings during Surges`, targets: [3, 5, 7, 10] },
@@ -45,14 +45,14 @@ export const emptyCounters = (): Counters => Object.fromEntries(QUEST_IDS.map((k
 
 const def = (id: Counter) => QUEST_DEFS.find((q) => q.id === id)!;
 
-/** The tier goal counts tiers reached (Radiant is 2); the others count events. */
+/** The tier goal counts tiers reached (Mythic is 2); the others count events. */
 export const targetFor = (id: Counter, rank: number): number => {
   const t = def(id).targets;
   return t[Math.min(t.length - 1, Math.max(0, rank))];
 };
 
 export const questText = (q: Quest): string => {
-  if (q.id === "tier") return q.target >= 3 ? "Reach the Transcendent tier" : "Reach the Radiant tier";
+  if (q.id === "tier") return q.target >= 3 ? "Reach the Ascendant tier" : "Reach the Mythic tier";
   return def(q.id).text(q.target);
 };
 

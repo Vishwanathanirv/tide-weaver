@@ -63,7 +63,7 @@
   if (params.has("nosplash")) closed = true;
   else {
     document.body ? document.body.appendChild(splash) : document.addEventListener("DOMContentLoaded", function () { document.body.appendChild(splash); });
-    setTimeout(closeSplash, 2600);
+    setTimeout(closeSplash, 900);
     splash.addEventListener("pointerdown", closeSplash);
     window.addEventListener("keydown", function k(e) { if (!closed) { closeSplash(); e.stopImmediatePropagation(); } window.removeEventListener("keydown", k, true); }, true);
   }
@@ -272,6 +272,11 @@
       return ctx;
     };
     Patched.prototype = AC.prototype;
+    // Browsers only start sound after a gesture: wake every context on the first touch or click.
+    var wake = function () {
+      states.forEach(function (s) { if (s.ctx.state === "suspended") s.ctx.resume(); });
+    };
+    ["pointerdown", "touchstart", "keydown"].forEach(function (n) { window.addEventListener(n, wake, { passive: true, capture: true }); });
     window.AudioContext = Patched;
     if (window.webkitAudioContext) window.webkitAudioContext = Patched;
   }

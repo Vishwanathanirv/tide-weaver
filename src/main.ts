@@ -19,6 +19,7 @@ import { howToHtml } from "./howto";
 import { Governor, budgetScale } from "./governor";
 import { setStats, statsConfigured, track } from "./telemetry";
 import { gameplay, rewarded, rewardedAvailable } from "./ads";
+import { advance as advanceStreak, loadStreak, saveStreak } from "./streak";
 import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { temperRun } from "./temper";
@@ -71,8 +72,8 @@ const ACHIEVEMENTS: { id: string; name: string; need: string; test: (c: Ctx) => 
   { id: "rings10", name: "Ring keeper", need: "10 rings in one run", test: (c) => c.s.ringsTaken >= 10 },
   { id: "km1", name: "Into the dunes", need: "Ride 1 km in one run", test: (c) => c.s.distance >= 10000 },
   { id: "km5", name: "Far dunes", need: "Ride 5 km in one run", test: (c) => c.s.distance >= 50000 },
-  { id: "radiant", name: "Radiant", need: "Reach the Radiant tier", test: (c) => c.run.tier >= 2 },
-  { id: "transcendent", name: "Transcendent", need: "Reach the Transcendent tier", test: (c) => c.run.tier >= 3 },
+  { id: "radiant", name: "Radiant", need: "Reach the Mythic tier", test: (c) => c.run.tier >= 2 },
+  { id: "transcendent", name: "Transcendent", need: "Reach the Ascendant tier", test: (c) => c.run.tier >= 3 },
   { id: "sky", name: "Touch the sky", need: "Climb 2,000 high", test: (c) => c.s.maxAlt >= 2000 },
   { id: "flow50k", name: "Deep flow", need: "50,000 flow in one run", test: (c) => c.run.score >= 50000 },
   { id: "skies", name: "Five skies", need: "See all five skies in one run", test: (c) => c.clock >= CYCLE * (STYLE_COUNT - 1) + BLEND },
@@ -1571,9 +1572,40 @@ function shareUrl(): string {
   return u.toString();
 }
 
+/** The day streak: any ride, once a day. Counted when a run ends. */
+let streak = loadStreak();
+let streakNote = "";
+function streakLine(): string {
+  if (streak.days < 1) return "";
+  return `${streak.days} day${streak.days === 1 ? "" : "s"} in a row${streak.freezes ? ` · ${streak.freezes} freeze${streak.freezes === 1 ? "" : "s"}` : ""}`;
+}
+function countToday(): void {
+  const before = streak;
+  streak = advanceStreak(streak, today);
+  if (streak !== before) {
+    saveStreak(streak);
+    streakNote = streak.days > before.days && streak.days % 3 === 0 && streak.freezes > before.freezes ? "Streak Freeze earned." : "";
+  }
+}
+/** Did this ride beat the ghost it raced from a link? */
+const beatLink = (): boolean => !!linkGhost && replay !== null && run.score > linkGhost.score;
+/** A link that carries this ride's ghost back to the friend, with their score to beat. */
+async function revenge(): Promise<void> {
+  const text = `Wind-Weaver · beat ${fmt(linkGhost?.score ?? 0)}? I got ${fmt(run.score)}.\n${shareUrl()}`;
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch {
+      /* cancelled: copy instead */
+    }
+  }
+  toast((await copy(text)) ? "Revenge link copied." : "Couldn't copy on this browser.");
+}
+
 function shareText(): string {
   const canto = mode === "zen" || quiet() || cantoNow < 0 ? "" : `\nCanto ${ROMAN[cantoBest]} · ${CANTOS[cantoBest].title}${runRelics ? ` · ${runRelics} relic${runRelics > 1 ? "s" : ""} this run` : ""}`;
-  return `Wind-Weaver · ${modeName()}\n${fmt(run.score)} flow · streak ×${spirit.bestCombo} · ${(spirit.distance / 10000).toFixed(2)} km${canto}\n${songStrip()}\n${shareUrl()}`;
+  return `Wind-Weaver · ${modeName()}\n${fmt(run.score)} flow · streak ×${spirit.bestCombo} · ${(spirit.distance / 10000).toFixed(2)} km · ${TIERS[peakTier]}${streak.days > 1 ? ` · day ${streak.days}` : ""}${canto}\n${songStrip()}\n${shareUrl()}`;
 }
 async function copy(text: string): Promise<boolean> {
   try {
@@ -1836,10 +1868,12 @@ function openGameOver(): void {
   }
   const prevBest = bestFlow();
   const isNew = recordBest();
+  countToday();
   endShownAt = performance.now();
   openPanel(`
     <h2 id="panel-title">${mode === "daily" ? `Today's ride · ${today}` : "Your light faded"}</h2>
     <p class="cause">${run.cause}</p>
+    ${streakLine() ? `<p class="cause">${streakLine()}${streakNote ? ` · ${streakNote}` : ""}</p>` : ""}
     ${nightsLine()}
     ${temperLine()}
     ${voyageLine()}
@@ -1848,6 +1882,8 @@ function openGameOver(): void {
     <p class="song" aria-label="Your run as notes">${songStrip()}</p>
     <div class="row">
       <button class="primary big" data-act="again" data-autofocus>Ride again <kbd>Space</kbd></button>
+      ${beatLink() ? `<button class="primary" data-act="revenge">Send revenge link</button>` : ""}
+      <button data-act="share">Copy result</button>
       ${!usedWind && mode !== "zen" && rewardedAvailable() ? `<button data-act="windad">Watch to continue · free</button>` : ""}
       ${!usedWind && mode !== "zen" ? `<button data-act="wind" ${save.bank >= WIND_COST ? "" : "data-poor"}>Second Wind · ${WIND_COST} gems</button>` : ""}
       <button data-act="settings">Settings</button>
@@ -1985,6 +2021,9 @@ panel.addEventListener("click", async (e) => {
       break;
     case "share":
       await share();
+      break;
+    case "revenge":
+      await revenge();
       break;
     case "postcard":
       postcard();
@@ -2694,10 +2733,12 @@ function tick(dt: number): void {
     renderer.swing(0.07);
     recordBest();
     const why = ev.crash === "spike" ? "on a crystal spike" : ev.crash === "gate" ? "into a stone gate" : ev.crash === "shark" ? "into a shark" : ev.crash === "mast" ? "into a boat's mast" : "landing upside down";
-    toast(`Lost the landing, ${why} · ${(spirit.distance / 10000).toFixed(2)} km`);
+    const nb = beaconX(beaconIndexAt(spirit.x) + 1) - spirit.x;
+    toast(`Lost the landing, ${why} · ${(spirit.distance / 10000).toFixed(2)} km${mode === "journey" && !trial && nb > 0 ? ` · next beacon ${(nb / 10000).toFixed(1)} km` : ""}`);
     chain.length = 0;
     chainPts = 0;
-    respawn = 0.1;
+    // A held frame, then straight back in: the sim waits 0.4 s while the picture stays on the miss.
+    respawn = 0.4;
   }
   // Module 2: dead-centre rings freeze the frame for 30 ms; callouts react to the move.
   const call = juice.react(ev, clock);
@@ -2805,11 +2846,11 @@ function tick(dt: number): void {
 // ---------------------------------------------------------------- frame loop
 
 function resize(): void {
-  renderer.resize(window.innerWidth, window.innerHeight, Math.min(2, window.devicePixelRatio || 1) * gov.scale);
+  renderer.resize(window.innerWidth, window.innerHeight, Math.min(1.5, window.devicePixelRatio || 1) * gov.scale);
 }
 /** A new window size or pixel ratio changes how many pixels a frame fills. */
 function fitBudget(): void {
-  gov.setBudget(budgetScale(window.innerWidth, window.innerHeight, Math.min(2, window.devicePixelRatio || 1)));
+  gov.setBudget(budgetScale(window.innerWidth, window.innerHeight, Math.min(1.5, window.devicePixelRatio || 1)));
   resize();
 }
 window.addEventListener("resize", fitBudget);

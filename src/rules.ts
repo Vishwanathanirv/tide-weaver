@@ -6,7 +6,7 @@ import { currentSpeed, type Spirit, type StepEvents } from "./physics";
  */
 export type Mode = "journey" | "zen" | "daily";
 
-export const TIERS = ["Calm", "Flowing", "Radiant", "Transcendent"] as const;
+export const TIERS = ["Drifter", "Lucid", "Mythic", "Ascendant"] as const;
 /** Seconds without a rough landing needed for each tier. */
 export const TIER_AT = [0, 12, 30, 55];
 export const KM = 10000;
