@@ -379,6 +379,10 @@ function newRun(retry = false): void {
   roadPassed.clear();
   if (!trial) rollOpening(Math.random);
   skySeq = [];
+  if (save.lens === "surprise") {
+    lensNow = ART[Math.floor(Math.random() * ART.length)];
+    applyLooks();
+  }
   // Every ride is coloured differently: hue turned by up to about 70 degrees. Daily and Trials turn it from their fixed seed so everyone sees the same.
   const fixed = mode === "daily" || trial;
   recolour((((fixed ? seed % 1000 : Math.floor(Math.random() * 1000)) / 1000) - 0.5) * 2.4);
@@ -941,14 +945,18 @@ function aberrate(): void {
   aberT = window.setTimeout(() => document.body.classList.remove("cab"), 140);
 }
 
-const LENSES = ["natural", "noir"] as const;
+const ART = ["sumi","ukiyo","persian","madhubani","gond","papercut","codex","egypt","batik","dots","manuscript","tapestry","tarot","shadow","celtic"] as const;
+const LENSES = ["surprise", "natural", "noir", ...ART] as const;
+const LENS_NAMES: Record<string, string> = { surprise: "Surprise", natural: "Natural", noir: "Noir", sumi: "Sumi-e", ukiyo: "Ukiyo-e", persian: "Persian Miniature", madhubani: "Madhubani", gond: "Gond", papercut: "Paper-Cut", codex: "Codex", egypt: "Tomb Painting", batik: "Batik", dots: "Dot Painting", manuscript: "Illuminated", tapestry: "Tapestry", tarot: "Tarot", shadow: "Shadow Theatre", celtic: "Celtic Knot" };
+/** The art style this ride wears when the lens is Surprise. */
+let lensNow: string = "natural";
 /** The Pixel lens renders this fraction of the screen and scales it up. */
 const PIXEL_SCALE = 0.3;
 const VIEW_LIST = ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"] as const;
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
 function applyLooks(): void {
-  document.body.dataset.lens = save.lens;
+  document.body.dataset.lens = save.lens === "surprise" ? lensNow : save.lens;
   const wasLocked = gov.locked;
   if (save.lens === "pixel") gov.lock(PIXEL_SCALE);
   else gov.unlock();
@@ -1664,7 +1672,7 @@ function openSettings(): void {
       <button data-act="flashes" aria-pressed="${save.flashes}">Flashes ${save.flashes ? "on" : "off"}</button>
       <button data-act="particles" aria-pressed="${save.lightParticles}">Particles ${save.lightParticles ? "light" : "full"}</button>
       <button data-act="sky">Sky: ${save.sky < 0 ? "changing" : STYLES[save.sky]}</button>
-      <button data-act="lens">Lens: ${cap(save.lens)}</button>
+      <button data-act="lens">Lens: ${LENS_NAMES[save.lens] ?? cap(save.lens)}</button>
       <button data-act="view">Camera: ${cap(save.view)}</button>
       <button data-act="story" aria-pressed="${save.story.on}">Story ${save.story.on ? "on" : "off"}</button>
       <button data-act="storyreset">Tell the story again</button>

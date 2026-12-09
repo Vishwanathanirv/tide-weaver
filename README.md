@@ -25,6 +25,10 @@ A coralctrl game. Free, in the browser, no sign-up. Play: https://wind-weaver.co
 
 The first two runs are quiet: just the controls on screen. Cards and asks begin on the third.
 
+## Art styles
+
+Fifteen traditional ways to see the dunes, plus Natural and Noir: Sumi-e, Ukiyo-e, Persian Miniature, Madhubani, Gond, Paper-Cut, Codex, Tomb Painting, Batik, Dot Painting, Illuminated, Tapestry, Tarot, Shadow Theatre and Celtic Knot. The lens button cycles them. The default, Surprise, draws a different one for every ride.
+
 ## The Lamp Road
 
 Every 500 m as far as you have ever ridden, a lamp stands on the road. It is dim until you pass it, then it burns and returns a little light. Your road grows every time you ride further, and it is only yours: it lives on your device.
