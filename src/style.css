@@ -1311,3 +1311,20 @@ body.cab #game {
   .chapter.on { animation: none; opacity: 1; }
   .caption.on span { animation: none; opacity: 1; }
 }
+
+/* Manga: ink on paper. Hard blacks, bright whites, a screentone dot field and speed lines at the edges. */
+[data-lens="manga"] #game {
+  filter: grayscale(1) contrast(1.7) brightness(1.28);
+}
+
+[data-lens="manga"] #ui::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 1;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.5) 100%),
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.2) 0.9px, transparent 1.3px) 0 0 / 5px 5px;
+  mix-blend-mode: multiply;
+}

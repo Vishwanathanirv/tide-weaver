@@ -27,7 +27,7 @@ import { BEATS, dueBeat, lineSeconds, type Beat, type Line } from "./story";
 import { ENDINGS, NIGHTS, applyRun, campaignDone, endingOf } from "./nights";
 import { gainOf, orbsIn, touches, type Orb } from "./boosts";
 import { GAP_MAX, REST, hunterStep, makeHunter, stateOf, threat } from "./hunter";
-import { REALMS, realmAt, makeMix } from "./realm";
+import { REALMS, realmAt, makeMix, setRealmOrder } from "./realm";
 import { ODDITIES, landmarkX } from "./world";
 import { CANTOS, EPILOGUE, HOME_AT, MOON_AT, RELIC_GEMS, VOYAGE_GEMS, ROMAN, WHISPERS, cantoAt, nextRelic, progress, voyageDone, type Canto, type SagaEvent } from "./saga";
 
@@ -372,6 +372,7 @@ function newRun(retry = false): void {
   const linked = linkGhost && linkGhost.seed === seed ? linkGhost : null;
   runTemper = mode === "daily" || trial ? 0 : linked ? linked.temper : save.temper.t;
   tempered = false;
+  setRealmOrder(trial ? null : seed);
   terrain = new Terrain(seed, runTemper);
   if (allDone(save.quests)) save.quests = deal(save.rank, 3, Math.random);
   const board = boardOf(save.board);
@@ -929,7 +930,7 @@ function aberrate(): void {
   aberT = window.setTimeout(() => document.body.classList.remove("cab"), 140);
 }
 
-const LENSES = ["natural", "noir", "neon", "storybook", "vhs", "pixel"] as const;
+const LENSES = ["natural", "noir", "neon", "storybook", "vhs", "pixel", "manga"] as const;
 /** The Pixel lens renders this fraction of the screen and scales it up. */
 const PIXEL_SCALE = 0.3;
 const VIEW_LIST = ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"] as const;

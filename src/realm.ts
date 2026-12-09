@@ -40,18 +40,39 @@ export const makeMix = (): RealmMix => ({ a: 0, b: 0, k: 0 });
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
+/** Which realm sits in each slot of the cycle. The Tides always open the ride and the Hollow always closes the first lap; the three between them change with the seed. */
+let ORDER: number[] = [0, 1, 2, 3, 4];
+export function setRealmOrder(seed: number | null): void {
+  ORDER = [0, 1, 2, 3, 4];
+  if (seed === null) return;
+  let a = (seed ^ 0x85ebca6b) >>> 0;
+  const next = (): number => {
+    a = (Math.imul(a ^ (a >>> 13), 3266489917) + 0x27d4eb2f) >>> 0;
+    return a / 4294967296;
+  };
+  for (let i = 3; i > 1; i--) {
+    const j = 1 + Math.floor(next() * i);
+    [ORDER[i], ORDER[j]] = [ORDER[j], ORDER[i]];
+  }
+  for (let i = 3; i > 1; i--) {
+    const j = 1 + Math.floor(next() * i);
+    [ORDER[i], ORDER[j]] = [ORDER[j], ORDER[i]];
+  }
+}
+export const realmOrder = (): readonly number[] => ORDER;
+
 /** Which realms are mixed at x. Fills `out` and returns it. */
 export function realmAt(x: number, out: RealmMix = makeMix()): RealmMix {
   const half = REALM_BLEND / 2;
   const m = Math.round(Math.max(0, x) / REALM_LEN);
   const d = x - m * REALM_LEN;
   if (m >= 1 && Math.abs(d) < half) {
-    out.a = (m - 1) % REALM_COUNT;
-    out.b = m % REALM_COUNT;
+    out.a = ORDER[(m - 1) % REALM_COUNT];
+    out.b = ORDER[m % REALM_COUNT];
     out.k = smooth((d + half) / REALM_BLEND);
     return out;
   }
-  const r = Math.floor(Math.max(0, x) / REALM_LEN) % REALM_COUNT;
+  const r = ORDER[Math.floor(Math.max(0, x) / REALM_LEN) % REALM_COUNT];
   out.a = r;
   out.b = r;
   out.k = 0;

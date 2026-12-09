@@ -115,3 +115,31 @@ describe("the ground in each realm", () => {
     for (let x = 0; x < 3 * REALM_LEN; x += 313) expect(a.height(x)).toBe(b.height(x));
   });
 });
+
+import { realmOrder, setRealmOrder } from "../src/realm";
+describe("realm order by seed", () => {
+  it("always opens with the Tides and closes the lap with the Hollow, and keeps every realm once", () => {
+    for (const seed of [1, 7, 99, 123456, 4000000000]) {
+      setRealmOrder(seed);
+      const o = realmOrder();
+      expect(o[0]).toBe(0);
+      expect(o[4]).toBe(4);
+      expect([...o].sort()).toEqual([0, 1, 2, 3, 4]);
+    }
+    setRealmOrder(null);
+    expect([...realmOrder()]).toEqual([0, 1, 2, 3, 4]);
+  });
+  it("is the same for the same seed and differs between seeds", () => {
+    setRealmOrder(555);
+    const a = [...realmOrder()];
+    setRealmOrder(555);
+    expect([...realmOrder()]).toEqual(a);
+    const seen = new Set<string>();
+    for (let s = 1; s < 60; s++) {
+      setRealmOrder(s * 7919);
+      seen.add(realmOrder().join(""));
+    }
+    expect(seen.size).toBeGreaterThan(2);
+    setRealmOrder(null);
+  });
+});
