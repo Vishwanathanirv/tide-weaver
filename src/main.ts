@@ -955,7 +955,7 @@ const LENS_NAMES: Record<string, string> = { surprise: "Surprise", natural: "Nat
 /** The art style this ride wears when the lens is Surprise. */
 let lensNow: string = "natural";
 /** The Pixel lens renders this fraction of the screen and scales it up. */
-const PIXEL_SCALE = 0.3;
+const PIXEL_SCALE = 0.65;
 const VIEW_LIST = ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"] as const;
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 
