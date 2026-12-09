@@ -2,7 +2,7 @@
 import "./style.css";
 import { Score, INSTRUMENTS } from "./audio";
 import { currentSpeed, makeEvents, makeSpirit, step, STEP, SURGE_TIME, surge, type Spirit } from "./physics";
-import { Renderer, STYLES, STYLE_COUNT } from "./render";
+import { Renderer, STYLES, STYLE_COUNT, recolour } from "./render";
 import { hashString, utcDay } from "./rng";
 import { makeRun, makeRunEvents, updateRun, TIERS, type Mode, type Run } from "./rules";
 import { AURAS, exportCode, importCode, Vault, type Aura, type KV, type SaveData, type Stats } from "./save";
@@ -373,6 +373,10 @@ function newRun(retry = false): void {
   runTemper = mode === "daily" || trial ? 0 : linked ? linked.temper : save.temper.t;
   tempered = false;
   setRealmOrder(trial ? null : seed);
+  skySeq = [];
+  // Every ride is coloured differently: hue turned by up to about 70 degrees. Daily and Trials turn it from their fixed seed so everyone sees the same.
+  const fixed = mode === "daily" || trial;
+  recolour((((fixed ? seed % 1000 : Math.floor(Math.random() * 1000)) / 1000) - 0.5) * 2.4);
   terrain = new Terrain(seed, runTemper);
   if (allDone(save.quests)) save.quests = deal(save.rank, 3, Math.random);
   const board = boardOf(save.board);
@@ -2162,20 +2166,33 @@ function revealObservatory(): void {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+/** Which sky comes in each cycle of the ride: drawn at random, never the same one twice running, so no ride repeats a pattern. */
+let skySeq: number[] = [];
+function skyAt(n: number): number {
+  while (skySeq.length <= n) {
+    let s = Math.floor(Math.random() * STYLE_COUNT);
+    const prev = skySeq[skySeq.length - 1];
+    if (s === prev) s = (s + 1 + Math.floor(Math.random() * (STYLE_COUNT - 1))) % STYLE_COUNT;
+    skySeq.push(s);
+  }
+  return skySeq[n];
+}
+
 function updateWeights(): number {
   if (save.sky >= 0) {
     weights.fill(0);
     weights[save.sky] = 1;
     return save.sky;
   }
-  const c = Math.floor(clock / CYCLE) % STYLE_COUNT;
+  const n = Math.floor(clock / CYCLE);
+  const c = skyAt(n);
   const local = clock % CYCLE;
   weights.fill(0);
   if (local > CYCLE - BLEND) {
     const k = smooth((local - (CYCLE - BLEND)) / BLEND);
     weights[c] = 1 - k;
-    weights[(c + 1) % STYLE_COUNT] = k;
-    return k > 0.5 ? (c + 1) % STYLE_COUNT : c;
+    weights[skyAt(n + 1)] = k;
+    return k > 0.5 ? skyAt(n + 1) : c;
   }
   weights[c] = 1;
   return c;

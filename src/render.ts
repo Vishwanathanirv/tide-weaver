@@ -75,6 +75,39 @@ const HOLLOW: Palette[] = [
 ];
 /** Palettes by realm, in the order of REALMS: the Tides, the Dunes, the Rain City, the Glass Reach, the Hollow. */
 const PALS: Palette[][] = [TIDES, DUNES, CITY, GLASS, HOLLOW];
+/** The authored colours, kept so every ride can start from them: hue turned a different way each time, and the darkest tones lifted so the land never melts into the sky. */
+const BASE: Palette[][] = PALS.map((set) => set.map((p) => ({ ...p, m: [p.m[0], p.m[1], p.m[2]] as [RGB, RGB, RGB] })));
+function tone(c: RGB, hue: number): RGB {
+  const cs = Math.cos(hue);
+  const sn = Math.sin(hue);
+  const k = 1 / 3;
+  const s3 = Math.sqrt(1 / 3);
+  const a = cs + (1 - cs) * k;
+  const b = (1 - cs) * k - s3 * sn;
+  const d = (1 - cs) * k + s3 * sn;
+  const r = c[0] * a + c[1] * b + c[2] * d;
+  const g = c[0] * d + c[1] * a + c[2] * b;
+  const bl = c[0] * b + c[1] * d + c[2] * a;
+  const lift = (v: number): number => Math.max(0, Math.min(255, Math.round(v + (1 - v / 255) * 30)));
+  return [lift(r), lift(g), lift(bl)];
+}
+/** Re-colour every palette: `hue` in radians. Visual only. */
+export function recolour(hue: number): void {
+  PALS.forEach((set, i) =>
+    set.forEach((p, j) => {
+      const b = BASE[i][j];
+      p.skyTop = tone(b.skyTop, hue);
+      p.skyBot = tone(b.skyBot, hue);
+      p.m = [tone(b.m[0], hue), tone(b.m[1], hue), tone(b.m[2], hue)];
+      p.seaTop = tone(b.seaTop, hue);
+      p.seaBot = tone(b.seaBot, hue);
+      p.line = tone(b.line, hue);
+      p.accent = tone(b.accent, hue);
+      p.orb = tone(b.orb, hue);
+    }),
+  );
+}
+recolour(0);
 const RMIX: RealmMix = makeMix();
 const realmW = (m: RealmMix, i: number): number => (m.a === i ? 1 - m.k : 0) + (m.b === i ? m.k : 0);
 /** The realms at the camera, set each frame; palettes melt between them as you cross a border. */
