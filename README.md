@@ -67,6 +67,10 @@ Skim a shark or a mast without touching it and it pays a close-call bonus. Each 
 
 A lantern tower stands every 2 km from 1.5 km. Passing one relights you and saves your place. If the light dies before the next, the last beacon pulls you back once with light (Journey only). The HUD shows the next beacon and whether you are safe. On a miss the picture holds for a moment and shows how far the next beacon is.
 
+## Interface
+
+The title keeps the sky clear for the name and the prompt, with sound and full screen in the corner and everything else behind More. In a run the top bar is sound, pause and full screen. The light gauge sits under the flow count and pulses below 25%. The progress bar shows realm and Beacon ticks with a glowing position dot. Zone banners wait above Canto cards.
+
 ## Streak and sharing
 
 Riding on consecutive days builds a streak; every third day earns a Streak Freeze, which covers one missed day (two kept at most). Flow tiers are Drifter, Lucid, Mythic and Ascendant. The end screen can copy the result, and when you beat a ghost you raced from a link it offers a revenge link that carries your ride back. No account, no server.
