@@ -21,7 +21,7 @@ import { setStats, statsConfigured, track } from "./telemetry";
 import { gameplay, rewarded, rewardedAvailable } from "./ads";
 import { advance as advanceStreak, loadStreak, saveStreak } from "./streak";
 import { paceCalm } from "./pace";
-import { Recorder, Replay, decode, encode, type Ghost } from "./ghost";
+import { Recorder, Replay, bestLoad, bestSave, decode, encode, type Ghost } from "./ghost";
 import { ClipRecorder, clipsSupported } from "./clip";
 import { temperRun } from "./temper";
 import { TRIALS, nextTrial, recordTrial, starText, totalStars, type Trial, type TrialStat } from "./trials";
@@ -319,6 +319,8 @@ let endFrame = -1;
 let replay: Replay | null = null;
 let ghostFade = 1;
 let ghostToasted = false;
+/** The ghost on the water is your own best ride on this wave, not a friend's. */
+let ownBest = false;
 const ghostView = { x: 0, y: 0, angle: 0, a: 0 };
 /** The wandering rival: a computer-steered spirit on its own copy of the wave. Never touches physics or ghosts. */
 let rival: Rival | null = null;
@@ -455,6 +457,14 @@ function newRun(retry = false): void {
   inEclipse = false;
   stormShown = false;
   replay = linkGhost && linkGhost.seed === seed ? new Replay(linkGhost, seed) : null;
+  ownBest = false;
+  if (!replay && !trial && mode !== "zen") {
+    const pb = bestLoad(localStorage, seed, runTemper);
+    if (pb) {
+      replay = new Replay(pb, seed);
+      ownBest = true;
+    }
+  }
   ghostFade = 1;
   rival = tip === -1 && mode !== "zen" ? new Rival(seed) : null;
   if (titleOn && !started) {
@@ -464,7 +474,7 @@ function newRun(retry = false): void {
   demoAcc = 0;
   if (replay && !ghostToasted) {
     ghostToasted = true;
-    toast(`Racing a ghost · ${fmt(linkGhost!.score)} flow`);
+    toast(ownBest ? `Racing your best · ${fmt(replay.ghost.score)} flow` : `Racing a ghost · ${fmt(replay.ghost.score)} flow`);
   }
   applyGear();
   syncPills();
@@ -1614,6 +1624,14 @@ function ghostCode(): string | null {
   return encode({ temper: runTemper, seed: runSeed, hazards: mode !== "zen", board: runBoard, magnet: runUp.magnet, core: runUp.core, boost: runUp.boost, score: Math.floor(run.score), end, frames: rec.frames, kinds: rec.kinds });
 }
 
+/** After a ride on a fixed wave, keep it if it is your best there; the next ride on that wave races it. */
+function keepBest(): void {
+  if (trial || mode === "zen") return;
+  const c = ghostCode();
+  const g = c ? decode(c) : null;
+  if (g && g.score > 0) bestSave(localStorage, g);
+}
+
 /** The link includes the ghost, so whoever opens it races this run. */
 function shareUrl(): string {
   const g = ghostCode();
@@ -1640,7 +1658,7 @@ function countToday(): void {
   }
 }
 /** Did this ride beat the ghost it raced from a link? */
-const beatLink = (): boolean => !!linkGhost && replay !== null && run.score > linkGhost.score;
+const beatLink = (): boolean => !!linkGhost && !ownBest && replay !== null && run.score > linkGhost.score;
 /** A link that carries this ride's ghost back to the friend, with their score to beat. */
 async function revenge(): Promise<void> {
   const text = `Wind-Weaver · beat ${fmt(linkGhost?.score ?? 0)}? I got ${fmt(run.score)}.\n${shareUrl()}`;
@@ -1855,6 +1873,7 @@ function openSettings(): void {
       <button data-act="motion" aria-pressed="${save.reducedMotion}">Calm motion ${save.reducedMotion ? "on" : "off"}</button>
       ${statsConfigured() ? `<button data-act="stats" aria-pressed="${save.playStats}">Play stats ${save.playStats ? "on" : "off"}</button>` : ""}
       <button data-act="haptics" aria-pressed="${save.haptics}">Haptics ${save.haptics ? "on" : "off"}</button>
+      <button data-act="clear" aria-pressed="${save.clear}">Clear shapes ${save.clear ? "on" : "off"}</button>
       <button data-act="dread" aria-pressed="${save.dread}">The Hunter ${save.dread ? "on" : "off"}</button>
       <button data-act="flashes" aria-pressed="${save.flashes}">Flashes ${save.flashes ? "on" : "off"}</button>
       <button data-act="particles" aria-pressed="${save.lightParticles}">Particles ${save.lightParticles ? "light" : "full"}</button>
@@ -2173,6 +2192,11 @@ panel.addEventListener("click", async (e) => {
       persist();
       openSettings();
       break;
+    case "clear":
+      save.clear = !save.clear;
+      persist();
+      openSettings();
+      break;
     case "haptics":
       save.haptics = !save.haptics;
       persist();
@@ -2446,10 +2470,10 @@ function ghostText(): string {
     const m = Math.max(0, Math.round((spirit.x - tideX(spirit.frames - tideStart, tideBase)) / 10));
     return `The storm is ${m} m behind`;
   }
-  if (!replay || !linkGhost) return "";
-  if (replay.done) return `Ghost faded at ${(replay.spirit.distance / 10000).toFixed(2)} km`;
+  if (!replay) return "";
+  if (replay.done) return `${ownBest ? "Best" : "Ghost"} faded at ${(replay.spirit.distance / 10000).toFixed(2)} km`;
   const m = Math.round((spirit.x - replay.spirit.x) / 10);
-  return `Ghost ${fmt(linkGhost.score)} · you ${m >= 0 ? "+" : "−"}${Math.abs(m)} m`;
+  return `${ownBest ? "Best" : "Ghost"} ${fmt(replay.ghost.score)} · you ${m >= 0 ? "+" : "−"}${Math.abs(m)} m`;
 }
 
 /** The set-piece at 3 km: a wall of water rises behind you. Outrun it or the light goes out. */
@@ -2976,6 +3000,7 @@ function frame(now: number): void {
       scaleT = Math.max(0.15, 1 - ending / 1.3);
       if (ending > 1.4 && !over) {
         over = true;
+        keepBest();
         openGameOver();
       }
     }
@@ -3115,6 +3140,7 @@ function frame(now: number): void {
     aura: save.aura,
     holding: demoOn && demo ? demo.holding : holding(),
     reducedMotion: save.reducedMotion,
+    clear: save.clear,
     speed: demoOn ? currentSpeed(vs) : speed,
     light: mode === "zen" ? 1 : run.light,
     tier: run.tier,

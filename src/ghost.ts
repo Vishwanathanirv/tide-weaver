@@ -207,3 +207,43 @@ export class Replay {
     }
   }
 }
+
+const PB_KEY = "wind-weaver.best";
+const PB_KEEP = 8;
+interface Box {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+}
+function pbRead(box: Box): Record<string, string> {
+  try {
+    const o = JSON.parse(box.getItem(PB_KEY) ?? "{}") as unknown;
+    return o && typeof o === "object" && !Array.isArray(o) ? (o as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Your best ride on this wave, kept on this device. Only a ghost made on the same ground can race you. */
+export function bestLoad(box: Box, seed: number, temper: number): Ghost | null {
+  const code = pbRead(box)[String(seed >>> 0)];
+  const g = typeof code === "string" ? decode(code) : null;
+  return g && g.seed === seed >>> 0 && g.temper === temper ? g : null;
+}
+
+/** Keeps the ride if it beats the one on file for its wave. The newest few waves are remembered. Returns true when kept. */
+export function bestSave(box: Box, g: Ghost): boolean {
+  const all = pbRead(box);
+  const k = String(g.seed >>> 0);
+  const old = typeof all[k] === "string" ? decode(all[k]) : null;
+  if (old && old.temper === g.temper && old.score >= g.score) return false;
+  delete all[k];
+  all[k] = encode(g);
+  const keys = Object.keys(all);
+  for (const d of keys.slice(0, Math.max(0, keys.length - PB_KEEP))) delete all[d];
+  try {
+    box.setItem(PB_KEY, JSON.stringify(all));
+  } catch {
+    return false;
+  }
+  return true;
+}

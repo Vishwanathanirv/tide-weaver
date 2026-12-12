@@ -47,6 +47,8 @@ export interface SaveData {
   flashes: boolean;
   /** Short vibration clicks on touch devices. */
   haptics: boolean;
+  /** Clear shapes: rings are white with square marks, so they never depend on colour. */
+  clear: boolean;
   /** Which horizon sights (by kilometre) have been seen. */
   sights: number[];
   /** How the picture is treated: natural, noir, neon, storybook or vhs. */
@@ -121,6 +123,7 @@ export function defaults(): SaveData {
     shake: 1,
     flashes: true,
     haptics: true,
+    clear: false,
     sights: [],
     lens: "surprise",
     view: "chase",
@@ -214,6 +217,7 @@ export function sanitize(raw: unknown): SaveData {
     shake: Math.min(1, num(r.shake, d.shake)),
     flashes: r.flashes !== false,
     haptics: r.haptics !== false,
+    clear: r.clear === true,
     sights: Array.isArray(r.sights) ? [...new Set(r.sights.filter((v): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 100))].slice(0, 20) : [],
     lens: typeof r.lens === "string" && ["surprise", "natural", "noir", "cel", "sumi", "ukiyo", "persian", "madhubani", "gond", "papercut", "codex", "egypt", "batik", "manuscript", "tapestry", "tarot", "shadow", "celtic"].includes(r.lens) ? r.lens : "surprise",
     view: typeof r.view === "string" && ["chase", "close", "epic", "low", "drone", "track", "dutch", "ahead", "cinema"].includes(r.view) ? r.view : "chase",

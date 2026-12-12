@@ -273,6 +273,8 @@ export interface FrameState {
   aura: Aura;
   holding: boolean;
   reducedMotion: boolean;
+  /** Rings drawn in white with square marks. */
+  clear?: boolean;
   speed: number;
   /** 0..1: the spirit's light. The world dims as it fades. */
   light: number;
@@ -1353,7 +1355,30 @@ export class Renderer {
         ctx.beginPath();
         ctx.arc(x, y, rad, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = css(accent, 1);
+        if (f.clear) {
+          // Shape and brightness instead of hue: a pale ring on a dark band, with four square marks.
+          ctx.strokeStyle = "rgba(4,3,12,0.85)";
+          ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(255,255,255,0.97)";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "#fff";
+          ctx.strokeStyle = "rgba(4,3,12,0.9)";
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI) / 2 + Math.PI / 4;
+            ctx.beginPath();
+            ctx.rect(x + Math.cos(a) * rad - 5, y + Math.sin(a) * rad - 5, 10, 10);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+        ctx.strokeStyle = css(accent, f.clear ? 0.35 : 1);
         ctx.lineWidth = 3.4;
         ctx.beginPath();
         ctx.arc(x, y, rad, 0, Math.PI * 2);
