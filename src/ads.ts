@@ -1,3 +1,5 @@
+import { setAdPlaying } from "./portal";
+
 /**
  * Portal adapter. Tide-Weaver ships with no ad code of its own. When it is embedded on a portal that
  * injects its SDK (Poki, CrazyGames), the rewarded break and the gameplay start/stop signals are used;
@@ -9,7 +11,7 @@ interface PokiSdk {
   gameplayStop?: () => void;
 }
 interface CrazyGamesSdk {
-  ad?: { requestAd?: (type: string, cb: { adFinished?: () => void; adError?: (e: unknown) => void }) => void };
+  ad?: { requestAd?: (type: string, cb: { adStarted?: () => void; adFinished?: () => void; adError?: (e: unknown) => void }) => void };
   game?: { gameplayStart?: () => void; gameplayStop?: () => void };
 }
 type Host = { PokiSDK?: PokiSdk; CrazyGames?: { SDK?: CrazyGamesSdk } };
@@ -32,7 +34,20 @@ export function rewarded(): Promise<boolean> {
   try {
     if (h.PokiSDK?.rewardedBreak) return h.PokiSDK.rewardedBreak().then(Boolean, () => false);
     const cg = h.CrazyGames?.SDK?.ad;
-    if (cg?.requestAd) return new Promise((res) => cg.requestAd!("rewarded", { adFinished: () => res(true), adError: () => res(false) }));
+    if (cg?.requestAd)
+      return new Promise((res) =>
+        cg.requestAd!("rewarded", {
+          adStarted: () => setAdPlaying(true),
+          adFinished: () => {
+            setAdPlaying(false);
+            res(true);
+          },
+          adError: () => {
+            setAdPlaying(false);
+            res(false);
+          },
+        }),
+      );
   } catch {
     /* fall through */
   }

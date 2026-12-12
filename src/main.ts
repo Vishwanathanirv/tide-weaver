@@ -19,6 +19,7 @@ import { howToHtml } from "./howto";
 import { Governor, budgetScale } from "./governor";
 import { setStats, statsConfigured, track } from "./telemetry";
 import { gameplay, rewarded, rewardedAvailable } from "./ads";
+import { PORTAL_BUILD, forcedMute, initPortal } from "./portal";
 import { advance as advanceStreak, loadStreak, saveStreak } from "./streak";
 import { paceCalm } from "./pace";
 import { Recorder, Replay, bestLoad, bestSave, decode, encode, type Ghost } from "./ghost";
@@ -114,7 +115,9 @@ let save: SaveData = vault.load();
 const score = new Score();
 const harmony = new Harmony(score);
 setStats(save.playStats);
-score.setMuted(save.muted);
+const applyMute = (): void => score.setMuted(save.muted || forcedMute());
+applyMute();
+void initPortal(applyMute);
 score.setVolumes(save.musicVolume, save.notesVolume);
 const lowPulse = new Pulse(score);
 const juice = new Juice();
@@ -505,7 +508,11 @@ function newRun(retry = false): void {
   if (!retry) save.stats.runs++;
   persist();
   const url = new URL(location.href);
-  url.search = mode === "daily" ? `?d=${today}` : `?seed=${seedLabel}${mode === "zen" ? "&zen=1" : ""}`;
+  // The game owns d, seed and zen; any other parameter (a host's, for instance) is left alone.
+  const keep = new URLSearchParams(location.search);
+  for (const k of ["d", "seed", "zen"]) keep.delete(k);
+  const own = new URLSearchParams(mode === "daily" ? { d: today } : { seed: seedLabel, ...(mode === "zen" ? { zen: "1" } : {}) });
+  url.search = `?${[own.toString(), keep.toString()].filter(Boolean).join("&")}`;
   // A ghost only belongs to the wave it was recorded on.
   if (!replay) url.hash = "";
   history.replaceState(null, "", url);
@@ -1329,7 +1336,7 @@ if (import.meta.env.DEV) (window as unknown as { __tw: unknown }).__tw = {
 
 function wake(): void {
   score.unlock();
-  score.setMuted(save.muted);
+  applyMute();
   score.setVolumes(save.musicVolume, save.notesVolume);
   syncClips();
 }
@@ -2247,7 +2254,7 @@ panel.addEventListener("click", async (e) => {
       }
       save = data;
       persist();
-      score.setMuted(save.muted);
+      applyMute();
       score.setVolumes(save.musicVolume, save.notesVolume);
       renderer.fx.density = particleDensity();
       syncSoundIcon();
@@ -2284,7 +2291,7 @@ function syncSoundIcon(): void {
 function toggleSound(): void {
   wake();
   save.muted = !save.muted;
-  score.setMuted(save.muted);
+  applyMute();
   syncSoundIcon();
   persist();
 }
@@ -3264,7 +3271,7 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 // Offline play and install: production builds only, so dev reloads stay fresh.
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
+if (import.meta.env.PROD && !PORTAL_BUILD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
