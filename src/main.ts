@@ -1722,26 +1722,39 @@ async function share(): Promise<void> {
   toast((await copy(text)) ? "Copied. Paste it anywhere." : "Couldn't copy on this browser.");
 }
 
+/** The post-run picture: 1080 by 1920, the last frame cropped to portrait around the spirit, for a story or a chat. */
 function postcard(): void {
+  const W = 1080;
+  const H = 1920;
   const c = document.createElement("canvas");
-  c.width = canvas.width;
-  c.height = canvas.height;
+  c.width = W;
+  c.height = H;
   const x = c.getContext("2d")!;
-  x.drawImage(canvas, 0, 0);
-  const s = c.height / 720;
-  const g = x.createLinearGradient(0, c.height * 0.62, 0, c.height);
+  // Cover-crop the game frame to 9:16, following the spirit sideways when the frame is wider than that.
+  let srcW = Math.min(canvas.width, Math.round((canvas.height * 9) / 16));
+  let srcH = Math.round((srcW * 16) / 9);
+  if (srcH > canvas.height) {
+    srcH = canvas.height;
+    srcW = Math.round((srcH * 9) / 16);
+  }
+  const dpr = canvas.width / Math.max(1, window.innerWidth);
+  const x0 = Math.max(0, Math.min(canvas.width - srcW, renderer.sx(spirit.x) * dpr - srcW * 0.42));
+  const y0 = Math.max(0, Math.round((canvas.height - srcH) / 2));
+  x.drawImage(canvas, x0, y0, srcW, srcH, 0, 0, W, H);
+  const g = x.createLinearGradient(0, H * 0.7, 0, H);
   g.addColorStop(0, "rgba(0,0,0,0)");
-  g.addColorStop(1, "rgba(0,0,0,0.65)");
+  g.addColorStop(1, "rgba(0,0,0,0.7)");
   x.fillStyle = g;
-  x.fillRect(0, 0, c.width, c.height);
+  x.fillRect(0, H * 0.7, W, H * 0.3);
   x.fillStyle = "#fff";
-  x.font = `500 ${22 * s}px ui-serif, Georgia, serif`;
-  x.fillText(mode === "zen" || quiet() || cantoNow < 0 ? "WIND-WEAVER" : `WIND-WEAVER  ·  CANTO ${ROMAN[cantoBest]}  ·  ${CANTOS[cantoBest].title.toUpperCase()}`, 36 * s, c.height - 92 * s);
-  x.font = `700 ${44 * s}px ui-rounded, system-ui, sans-serif`;
-  x.fillText(`${fmt(run.score)} flow`, 36 * s, c.height - 44 * s);
-  x.font = `500 ${16 * s}px ui-rounded, system-ui, sans-serif`;
+  x.textAlign = "left";
+  x.font = "500 40px ui-serif, Georgia, serif";
+  x.fillText(mode === "zen" || quiet() || cantoNow < 0 ? "WIND-WEAVER" : `WIND-WEAVER  ·  CANTO ${ROMAN[cantoBest]}  ·  ${CANTOS[cantoBest].title.toUpperCase()}`, 64, H - 230);
+  x.font = "700 104px ui-rounded, system-ui, sans-serif";
+  x.fillText(`${fmt(run.score)} flow`, 64, H - 110);
+  x.font = "500 30px ui-rounded, system-ui, sans-serif";
   x.globalAlpha = 0.8;
-  x.fillText(`${songStrip()}   ${baseUrl().replace(/^https?:\/\//, "")}`, 36 * s, c.height - 16 * s);
+  x.fillText(`${songStrip()}   ${baseUrl().replace(/^https?:\/\//, "")}`, 64, H - 52);
   c.toBlob((b) => {
     if (!b) return;
     const a = document.createElement("a");
